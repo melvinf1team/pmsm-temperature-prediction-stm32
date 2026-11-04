@@ -28,13 +28,13 @@ The third field is the instantaneous TB-200S command in amperes; it is not a
 model input.
 
 The embedded model is a Ridge regression exported by NanoEdge AI Studio 5.2,
-with ID `6a99400cd097fef61cf265dc`. It targets Cortex-M4 hard-float and
+with ID `6ae8b8a9c2695a65a3885adf`. It targets Cortex-M4 hard-float and
 expects one sample of 55 axes. `AI_Model/metadata.json` reports:
 
-* NanoEdge score: `0.9827`;
-* main KPI: `0.9944`;
+* NanoEdge score: `0.9632`;
+* main KPI: `0.9884`;
 * estimated RAM: 464 bytes;
-* estimated Flash: 892 bytes.
+* estimated Flash: 672 bytes.
 
 These values describe the export's evaluation and resource estimate. They do
 not replace independent validation on a held-out dataset.

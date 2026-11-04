@@ -13,7 +13,12 @@ Enable the model in `firmware_validation/Inc/app_config.h`:
 #define APP_NEAI_MODEL_ENABLED  1U
 ```
 
-Then run **Clean Project**, rebuild, and reflash the board. The USART1 stream
+Then run **Clean Project**, rebuild, and reflash the board with the
+`firmware_validation Debug` launch configuration. Both firmware projects share
+the board: launching `tets_motor_dewalt Debug` replaces the validation
+firmware, and the acquisition firmware stays silent until the dashboard sends
+`LOG_START`, so this interface then receives no data. A Debug session also
+halts at `main`; resume it (F8) before connecting. The USART1 stream
 starts automatically at boot at 115200 baud, 8N1. A load-aware frame contains
 three finite numbers separated by semicolons:
 

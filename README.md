@@ -527,8 +527,8 @@ stops the motor and returns the load to 0.05 A. Accepted commands answer
 `ACK,PROFILE,<TOKEN>` or `ACK,STOP`.
 
 The included export is a `1 x 55` Ridge regression for Cortex-M4 hard-float.
-Its ID is `6a99400cd097fef61cf265dc`. Export metadata reports a score of
-`0.9827`, a main KPI of `0.9944`, 464 estimated bytes of RAM, and 892
+Its ID is `6ae8b8a9c2695a65a3885adf`. Export metadata reports a score of
+`0.9632`, a main KPI of `0.9884`, 464 estimated bytes of RAM, and 672
 estimated bytes of Flash.
 
 To replace the model, replace `libneai.a`, `NanoEdgeAI.h`,

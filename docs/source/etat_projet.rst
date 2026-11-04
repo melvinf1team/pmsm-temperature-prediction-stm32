@@ -73,7 +73,7 @@ independent current feedback.
 2. Reproducibility of performance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Medium priority.** Scores `0.9827` and `0.9944` come from NanoEdge
+**Medium priority.** Scores `0.9632` and `0.9884` come from NanoEdge
 metadata; no versioned command evaluates the model on the CSV files under
 `validation`. A script fixing the evaluated dataset, metrics, filters, and
 model ID would make performance an acceptance criterion.

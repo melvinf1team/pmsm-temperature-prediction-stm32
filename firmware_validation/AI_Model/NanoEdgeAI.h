@@ -35,7 +35,7 @@ provided that the following conditions are met:
 #include <stdint.h>
 
 /* NEAI ID */
-#define NEAI_ID "6a99400cd097fef61cf265dc"
+#define NEAI_ID "6ae8b8a9c2695a65a3885adf"
 
 /* Input signal configuration */
 #define NEAI_INPUT_SIGNAL_LENGTH 1

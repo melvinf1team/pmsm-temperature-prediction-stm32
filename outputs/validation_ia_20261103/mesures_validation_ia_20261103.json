@@ -1,0 +1,147 @@
+{
+  "source": "C:\\Users\\pellegr6\\OneDrive - STMicroelectronics\\Documents\\PMSM_project\\pmsm-temperature-prediction-stm32\\validation\\validation_ia_20261103_112801_443391.csv",
+  "fault_report": "C:\\Users\\pellegr6\\OneDrive - STMicroelectronics\\Documents\\PMSM_project\\pmsm-temperature-prediction-stm32\\validation\\validation_ia_20261103_112801_443391_fault_115151.txt",
+  "model": {
+    "library_id": "6ae9b62d12301dde43123dc7",
+    "algorithm": "NanoEdge CNNR",
+    "export_date": "2026-11-03T10:23:41.258850",
+    "nanoedge_score": 0.9844,
+    "nanoedge_main_kpi": 0.9971,
+    "estimated_flash_bytes": 35916,
+    "estimated_ram_bytes": 712
+  },
+  "session": {
+    "start": "2026-11-03T11:28:01",
+    "end_estimate": "2026-11-03T13:09:12.421000",
+    "rows": 60903,
+    "duration_s": 6071.420999999999,
+    "rows_per_second_gui_clock": 10.032582046911624,
+    "motor_stop_s": 1428.5252500000001,
+    "fault_report_offset_s": 1430.0
+  },
+  "all": {
+    "rows": 60903,
+    "duration_s": 6071.420999999999,
+    "mae_c": 1.3342731809434676,
+    "bias_c": -1.2686767301939148,
+    "std_c": 0.7183743737244688,
+    "rmse_c": 1.4579445759560088,
+    "max_abs_error_c": 3.774544,
+    "share_abs_le_c": {
+      "0.5": 0.13339244372198414,
+      "1.0": 0.22471799418747845,
+      "1.5": 0.5698241465937639,
+      "2.0": 0.8741112917261875,
+      "3.0": 0.9983416252072969
+    },
+    "d6t_range_c": [
+      18.700001,
+      53.600002
+    ],
+    "correlation_d6t_pred": 0.9968223935962186
+  },
+  "motor_phase": {
+    "rows": 14331,
+    "duration_s": 1428.5252500000001,
+    "mae_c": 0.9237096568976345,
+    "bias_c": -0.6713967380503804,
+    "std_c": 0.9451324826160663,
+    "rmse_c": 1.1593312682579988,
+    "max_abs_error_c": 3.774544,
+    "share_abs_le_c": {
+      "0.5": 0.3435908171097621,
+      "1.0": 0.6137743353569186,
+      "1.5": 0.8102016607354685,
+      "2.0": 0.906775521596539,
+      "3.0": 0.9929523410787803
+    },
+    "d6t_range_c": [
+      18.700001,
+      53.600002
+    ],
+    "correlation_d6t_pred": 0.9945361787594227
+  },
+  "cooldown_phase": {
+    "rows": 46572,
+    "duration_s": 4642.780999999999,
+    "mae_c": 1.4606105910418277,
+    "bias_c": -1.452469987245555,
+    "std_c": 0.5063898245623412,
+    "rmse_c": 1.5382131576180793,
+    "max_abs_error_c": 2.34069,
+    "share_abs_le_c": {
+      "0.5": 0.06871081336425319,
+      "1.0": 0.10499871167224942,
+      "1.5": 0.4958558790689685,
+      "2.0": 0.8640599501846603,
+      "3.0": 1.0
+    },
+    "d6t_range_c": [
+      25.300001,
+      51.400002
+    ],
+    "correlation_d6t_pred": 0.9977040648949064
+  },
+  "max_error": {
+    "t_s": 724.8615,
+    "signed_c": -3.774544,
+    "d6t_c": 47.5
+  },
+  "d6t_peak": {
+    "t_s": 1398.2844,
+    "d6t_c": 53.600002,
+    "pred_c": 52.598106
+  },
+  "load": {
+    "motor_phase_min_driven_a": 0.1,
+    "motor_phase_max_a": 0.199,
+    "motor_phase_mean_a": 0.14769820668480918,
+    "cooldown_a": 0.049999999999999996
+  },
+  "bias_by_d6t_range": {
+    "(18, 25]": {
+      "rows": 868,
+      "bias_c": 1.0017418513824885,
+      "mae_c": 1.0017418513824885
+    },
+    "(25, 30]": {
+      "rows": 20224,
+      "bias_c": -1.2933537143987341,
+      "mae_c": 1.2972623109177215
+    },
+    "(30, 35]": {
+      "rows": 11409,
+      "bias_c": -1.7777900472434043,
+      "mae_c": 1.7779216203874133
+    },
+    "(35, 40]": {
+      "rows": 8702,
+      "bias_c": -1.922012725810158,
+      "mae_c": 1.922441482647667
+    },
+    "(40, 45]": {
+      "rows": 7835,
+      "bias_c": -1.258446394511806,
+      "mae_c": 1.2591421675813657
+    },
+    "(45, 50]": {
+      "rows": 7837,
+      "bias_c": -0.5823142632384841,
+      "mae_c": 0.6656713192548169
+    },
+    "(50, 54]": {
+      "rows": 4028,
+      "bias_c": -0.1358638368917577,
+      "mae_c": 0.5114836333167826
+    }
+  },
+  "notes": [
+    "Error = predicted - D6T: a negative value means the AI underestimates the D6T reading.",
+    "CSV timestamps are stamped in packets of about ten rows per second by the GUI; the time axis interpolates inside each packet.",
+    "Rows arrive at about 10.03 per GUI second, 0.3 % above the nominal 10 Hz, so the GUI clock is used as time reference.",
+    "The motor stopped at 11:51:51 on #FAULT,D6T_UNAVAILABLE (see the fault report): the rest of the session is passive cooling.",
+    "Speed is not recorded in the CSV: only the 0.05 A load command identifies the motor phase.",
+    "Only 24 minutes of the session are under load; the cooling phase is not representative of operation under load.",
+    "Error colour thresholds (0.5, 1.0, 1.5 C) are those of temperature_validation_gui.py."
+  ]
+}

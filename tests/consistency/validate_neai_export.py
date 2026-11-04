@@ -74,14 +74,26 @@ def validate_ridge_artifacts(metadata: dict, axis_count: int) -> None:
 
     model = load_json(model_path)
     preprocessing = load_json(preprocessing_path)
+    steps = [(name, params) for step in preprocessing for name, params in step.items()]
+    if not steps:
+        raise AssertionError("Empty Ridge preprocessing chain")
+
+    # The Ridge input size depends on the exported chain (for example,
+    # quadratic_expansion doubles it); the last step's output gives it.
+    final_dimension = steps[-1][1]["output_dimension"]
+    expected_input_size = final_dimension["n_features"] * final_dimension["n_channels"]
 
     assert model["signal_len"] == 1
     assert model["dimension"] == axis_count
-    assert model["input_size"] == 2 * EXPECTED_FEATURE_COUNT
+    assert final_dimension["n_channels"] == EXPECTED_FEATURE_COUNT
+    assert model["input_size"] == expected_input_size
     assert len(model["weights"]) == model["input_size"]
     assert len(model["intercepts"]) == model["num_targets"] == 1
 
-    normalize = preprocessing[2]["normalize"]
+    normalize_steps = [params for name, params in steps if name == "normalize"]
+    if len(normalize_steps) != 1:
+        raise AssertionError("The Ridge chain must contain exactly one normalize step")
+    normalize = normalize_steps[0]
     stats = normalize["context"]["stats"]
     assert normalize["method"] == "robust"
     assert len(stats["q_low_val"][0]) == EXPECTED_FEATURE_COUNT

@@ -147,14 +147,15 @@ stops the motor, disables B2, and puts motor control into a fault state.
 |---|---|
 | Algorithm | Ridge regression |
 | NanoEdge AI Studio | 5.2.0 |
-| Library ID | `6a99400cd097fef61cf265dc` |
+| Library ID | `6ae8b8a9c2695a65a3885adf` |
 | Target | STM32G4, Cortex-M4, hard-float |
 | Input | 1 sample with 55 axes |
-| NanoEdge score | `0.9827` |
-| Main metadata KPI | `0.9944` |
+| Preprocessing | absolute value, robust normalization, interleaving |
+| NanoEdge score | `0.9632` |
+| Main metadata KPI | `0.9884` |
 | Estimated RAM | 464 bytes |
-| Estimated Flash | 892 bytes |
-| Export build date | September 3, 2026 |
+| Estimated Flash | 672 bytes |
+| Export build date | November 2, 2026 |
 
 These figures come from the NanoEdge export; they are not an independent
 measurement on separate validation data.

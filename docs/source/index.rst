@@ -37,7 +37,7 @@ The repository contains two separate firmware projects:
 * `firmware_validation` for on-device feature computation and inference.
 
 The versioned NanoEdge AI export is a 55-input Ridge regression model with ID
-`6a99400cd097fef61cf265dc`. The validation firmware runs at 10 Hz.
+`6ae8b8a9c2695a65a3885adf`. The validation firmware runs at 10 Hz.
 
 .. toctree::
    :maxdepth: 2

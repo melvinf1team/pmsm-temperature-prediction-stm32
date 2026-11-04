@@ -1,0 +1,9 @@
+Fault report 2026-11-03T11:51:51
+Verdict: No hardware break
+- No TIM8 break captured: another protection stopped the motor.
+- Phase-current peak since START 26.9 A, last 20 ms 10.6 A (OCP threshold 110 A).
+- FOC timing since START: HF task up to 32.8 us, start delayed up to 0.3 us (period 62.5 us).
+
+Raw firmware lines:
+#FAULT,D6T_UNAVAILABLE,t_ms=1479270,speed_mrpm=3382680,speed_limit_rpm=4731,iq_ma=6413,id_ma=2422,hard_ma=30000,load_ma=130,mc_now=0x0000,mc_occurred=0x0000
+#FAULT_DIAG,break=0,t_break_ms=0,t_now_ms=1479270,irq_count=0,tim_sr=0x0000,bkin_low=0,comp=0x0,bkin_now_low=0,comp_now=0x0,peak_run_da=269,peak_recent_da=106,ocp_da=1100,vbus_dv=179,trace_n=0,trace_period_us=62,foc_period_ns=62494,foc_max_ns=32811,foc_late_max_ns=335,foc_overruns=0,foc_overrun_ns=0,foc_overrun_late_ns=0,quiet_timeouts=0

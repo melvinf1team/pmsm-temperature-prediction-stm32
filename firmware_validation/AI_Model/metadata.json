@@ -2,13 +2,13 @@
     "accelerators": [],
     "algorithm_type": "regression",
     "commit": "HEAD",
-    "compilation_date": "2026-09-03T09:38:20.617423",
+    "compilation_date": "2026-11-02T16:22:01.181886",
     "compilation_flags": {
         "float_abi": "hard",
         "fshort_enums": true,
         "short_wchar": false
     },
-    "compilation_str": "{'compilation_dict':{'request_type':'library','api':{'env':'PROD','version':'v3'},'version':{'web_api':{'env':'PROD','version':'v3'},'local_api':{'version':'2026.06.22.0','platform':'win64'},'studio':'5.2.0'},'compilation_flags':{'float_abi':'hard','short_wchar':false,'fshort_enums':true,'use_knowledge':false},'mcu':'cortex-m4_st_stm32g4_b-g473e-zest1s','sensor':'','accelerators':[],'request_origin':'manual','algorithm_type':'regression','lib_version':'v3_b0d8eda','info':{'progression':{'evals_done':115,'optimization_progress':0.00575,'elapsed_time':2919,'cpu_info':{'cpu_nb_cores':8,'cpu_nb_cores_for_optimization':5},'state':'paused'},'max_ram':128000,'max_flash':512000,'optimization_global_id':'1703a6e03202543409679ebeed87c3f7','version':{'local_api':'2026.06.22.0','studio':'5.2.0'},'creation_date':'2026-08-24T12:32:37+00:00'},'class_names':'nominal','results':[{'result_id':150,'combination':{'type':'regression','name':'RIDGE','params':{'alpha':0.0024851790288933618,'solver':'lsqr','tol':6.211732932361038e-05,'max_iter':4000,'tmp_dir_path':null},'preprocessing_chain':[{'absolute':{}},{'pooling':{'strategy':'moving_average','output_percentage':29,'n_windows':1}},{'normalize':{'method':'robust','q_low':0.22,'q_high':0.76}},{'quadratic_expansion':{}}]},'model':null,'performance':{'performance':{'score':0.9827,'main_kpi':0.9944},'memory_usage':{'estimated_ram':464,'estimated_flash':892,'estimated_flash_knowledge':null}},'learning_min_lines':null,'knowledge':'eNrVV9luGtkW_ZXIzwGdeWipHyDG4Di2ARuwHUWlAorBLqYawMbyv_fap8jNvf1w1Q8ttdqWYtic2sNaa69D3s-2WbLNNpMkz5fr-dlvn76_n8XjfJOWRYJ372fL9bYsoulylazz5WYdYusoj1fbNMnxTkrFPn9CaJbERZmFGA-BySJer5OUAlp_ILQpi78t12SzLpLXAu_XZZp-IPR-tt1s0mqIf0nbCORFFhfJ_A2Rs9Vmj_ajeJ9k8Tw5-1V6m2STZF1Q8LdPwofUh-V6ujmEUtX06022itPl8V9C2ztGj4s8vFot19E-Tn-hsopf_xRI4j8dyYvp_wZ2Ubo5nELvZ9O4iAnTjsovG1e5eW5vvkS8uJvcjPtpNMov_e30Wul2PppMjj0zm656jflu31TZ4_EQjR_b62xa3DwMb0e9b63y9voxOx_vV8mik0TP3YfH9my0z3vty1lH5yZ9LWuTb7q28vsL-bTuN-_6qyfnn7fj54m8yiZH_3yVbEeDi8HyuqbLjozjyU4-tc3zvigaQ1A-FF0x4jtbs4elzY7Nln0bj8aH0eU-udvnxe5tVOy9u5_GybS3u-8OnvPJbXNWqnS5rL36RTIej8xSzK-H5UMnWo87r8fyZf_NPb2U-WyWHbqPsXiK7dVN9rV83Jm7rDD5-RfTmDelkpelbNDP77-T4qbF25YUdDZLN3EhBcXyRRxi30Gq1j8CjSv4Rp4n02hdrrZvUZxlMWm4yMrkI5CxWM4X_5-NQ2fS-NKN1EM26g16KX-50NYPmw_lw7B3v9_xQeupefNY20bRVTfrPWXP6vZ242qjy-Zbt9QuO0az3m4TLW1t2HWDeHpfK7IXFV1cSNO_ms49u4--3Sxa153avt9-6qet3uC60YpudofL7jmbpsf9Vz3s2Zu3zfG2xvywdd5KB83G-eXmtXd5WLVZM9s1dKPRG8nu8U3n955dfT1E90_bqGsWbniMRo6njZfzr51ep2muX5ozsyganfNet9daaNNqlt0ibVwfbaPXPnzZsXO3Nc1GHHUH_YdFcnh5eLu-0hfH-e6xnxzbSzbstsRNe7osBv353dste1zU7p7ayxs36e8ns4l_mBBPfxdL5BrYq2KxmVKmbDMu8-Ls5yIhxOpC_IfK8N6aymp2ZTyFbS0nUfK6jX-Zwj9tOuKv3RWEzWozTSpt5sv5Ok6jNFmfuvnvmlojUI2VV9bKeShbrqIizuZJ8XOGQwKUwrvvNSDnuXJecGmZZkY4-5ngZBRwzipr6R_z-ROvO2204tJr7iw-_PypJuqKGeWkc84Iw7zDOVnX1nAmvdCWKa8REnXDhbBScCOU1ZqOsToDLs55Y7RQhuFhqsG1McI6L5VCYZyrybryAp8yL5kUTtpQl1mnveFccy4kUxRkdWm1F4o5hvrCahFG4Z5ZmlBboYVmQoVRjDRSWO-4Rw9aVgcVfpHAK-0klyElKtAQDrMwJjWnhzGJxixacNTDFDQgimEwYKAMCvvqYTSGZI7qABNJDHEEpfVaaUOYea6ptPISLSrA45hVRpmqtpBeGU4J6WiVUzDj8AHYUswzzh09D6KMYgKkMAegdTjpUF1gSCLGckYQoXdNPHMFehx6Dk9zUCAFdWTRhFUUMwaFgQYyAHrLw8NSGMCDo0DCKKVDkINVLSV3CnmRueoSTSCTQe_KcykDwIpbPKmEpw9OtQGQtFCABFBWMBWExoQHzyDLMo_UVecGqgLpFn0KZoULdUgUECWkpqUm0YTeGVNcYALrgbr1xA9yo0Gc9tLhdaUXBf4xIE1KH4lAj7UeoDnjFRh2oXEkBhOMcW8YBgpFGAfgECQ0J4EGjoQos-BVMoceJCR2UhHGgKiUEdphYK2rs8I4WhltmHOcy9NEkJXAOWieQWfMV1HnreUc3eKFYdoH7Izg3oILrUEv5z_l7hgtqGOojr-VEvEkwOOSQ2mSVQLB2IiCDyUJp4okzI3SQnEHFKQU1UlGxFlNTBsLbMMOwiIEPMN7zrAwlRowjLbSoC2IU_kQ81hG2lQw5YRRIgxvkRyUoVPoXvGwGhx40AYa6keJIBCsmCN1SqwRtjXEpNDgDDhajdXmvJIcmY4geQEMkF81rmmxkJQDLMtOm8HJvqAr2iRPJlSJznhoERoG-raC3QAw7AlyYvsd0UaCx9pr70EdptcmeJnwECV-IC3CjoelxI6hFeWMFernw7Q7jDyO61_b4jkcBvQAOmass6cmNfee9sTCFrg9LZbFAsCQKYXAbPqkLyw7poK1eviVqGppqMaQUXCGCoLWAOhC1MAO0kTNQCPWEV1yuKMDlZawwEUALDAdhG_CqiEGbGE35IOCFrgiB04Nar236CU0A7vG8oABWJwF_Cf9KXQFx2bUPhbuZK4YGLOADGwHtF5BKUgp-CXjrawDPWKpAAHmEeRzYX9gpNQ62REW8XT1OCjMkvTpRjshKbF6ZIxwGLRJa65wl3lsEpcG6yqkqAQA-1EU1XSDBSDoIUBIiw7tV_eEoQY0MMOdxcFsxQsagH0iqsm8KklyclMPmWMWSN_5gDeMDBJHacaNA0iVb8AuOVjGnWKhF0lHVV04ZCBuaSlsJWlDPoRidKUCNxlyOggMTgc_AGk8nMRAuLCxw8AN0DtXpYSpQzloVErHT0uLNWJ4TQaKm-FkjqAKqkerJHOFbQ7uwoAkwwdAlK4MV9195C0wYY6mcM2Gx2FXMEVP_o69ZJLYAWRSQmMobHB7n24kA5Bxs5DbMk43rKrDZNALToNNzwLbuMcALMzXQCqwiWAYUDaMBt4GID1yBihhDTB_4cIlYPF15Uf4YlTQ_0y31dce4YADTAJfB8gnLf_x8fEHveAylw==','knowledge_dat':null,'commit_tag_used':'v3_b0d8eda'}],'data':{'nb_cols':55,'nb_lines':[[{'file_type':'nominal','nb_lines':50357},{'file_type':'nominal','nb_lines':17271},{'file_type':'nominal','nb_lines':40787},{'file_type':'nominal','nb_lines':59474},{'file_type':'nominal','nb_lines':26622},{'file_type':'nominal','nb_lines':39489},{'file_type':'nominal','nb_lines':100094}]]},'toolchain_type':'gcc','only_emulators':false},'sign':174271,'license_key':'***'}",
+    "compilation_str": "{'compilation_dict':{'request_type':'library','api':{'env':'PROD','version':'v3'},'version':{'web_api':{'env':'PROD','version':'v3'},'local_api':{'version':'2026.06.22.0','platform':'win64'},'studio':'5.2.0'},'compilation_flags':{'float_abi':'hard','short_wchar':false,'fshort_enums':true,'use_knowledge':false},'mcu':'cortex-m4_st_stm32g4_b-g473e-zest1s','sensor':'','accelerators':[],'request_origin':'manual','algorithm_type':'regression','lib_version':'v3_b0d8eda','info':{'progression':{'evals_done':167,'optimization_progress':0.00835,'elapsed_time':3951,'cpu_info':{'cpu_nb_cores':8,'cpu_nb_cores_for_optimization':5},'state':'paused'},'max_ram':128000,'max_flash':512000,'optimization_global_id':'2e2d1f70d8aa5e2abf81a8f42fec29aa','version':{'local_api':'2026.06.22.0','studio':'5.2.0'},'creation_date':'2026-11-02T08:48:50+00:00'},'class_names':'nominal','results':[{'result_id':8,'combination':{'type':'regression','name':'RIDGE','params':{'alpha':7.061824524676235,'solver':'lsqr','tol':4.6914849999321775e-07,'max_iter':7000,'tmp_dir_path':null},'preprocessing_chain':[{'absolute':{}},{'normalize':{'method':'robust','q_low':0.31,'q_high':0.62}},{'interleaved':{}}]},'model':null,'performance':{'performance':{'score':0.9632,'main_kpi':0.9884},'memory_usage':{'estimated_ram':464,'estimated_flash':672,'estimated_flash_knowledge':null}},'learning_min_lines':null,'knowledge':'eNrVVNtu4tgS_ZUWz21r3y8jzQOXTkwIB0wSQtNqWQ52wARs4gsGovz7WTY9RzPzcJ7mZYIUsRe1q1atVbU_Ooc8PuTZKi6KJF13fvvy46MTvhTZripjnD46SXqoyiBK9nFaJFnaYmlQhPvDLi5wkoJZab9-Afgah2WVtyhtgdUmTNN414bJT0BZVf6D2VZZWsanEue02u0-ASFZlu_DXXL5F5H_6BRlWBbtt32SBsdw96slhO3D09-AOPxbSFFGfwXeg11W_4I-OlFYhvjS8UQx7N4sfXWb9YPL0dhlb7sJzGbmvLythZZsvVo5j1s-uQy7fhQevfGRyzwqdLeYsskhK8qqd-ov72fzN6kOZ5LP7r8vp5GqE6d-_rYVi-lRj-vnVTRLnQmJiv_wYS-JCX25jAfv-cJ8z7WvEn6cJpW_Hy8Ws6rSw01QRrtFXOwC-miy3t14-bpjj1RO3m6Y2eYT5_x9cpcW_vOdw97588Z3Avaw8Ph9_HqbFN58HwX5eHQ7cvrLV__izfzIGZxua-e83B8uhzjw9HL5EgSvZZRv41M1HHhBHt9M5gtnUj1In01Gz17w8jrwe8uk1nPebf5-_70DFaPyfGimqPO6y8KSswYrNmGL_YCpUv5sbdxjg4oijoK02h_OQZjn4RkhZV7Fn60Zm2S9-f9u1N6q258GdbAY-stVff7m9farqPd8Cjz_-8ie3jzx5Iyd7TI102RcnB_VdP1unHV_FE-P9w-9p96ycorgzR_pqfBYtrWX490wYOKmO5uL9R2Zv3n1_ObkbbPZ6DwiT_5lfBkHt3t-M9HJYzI4puLuTWf15GFSi1K89fb3p3lPK_7ufztuz6Rb-zrqvr-s7v1RdWsHTtZfDYP5bH-YnuxwP3C8l_jQnU-GC39u55oM4m7U6142fe135fpCvMf12vYXXb7x_YdxTW6clbK9d3MZzJL1c_ct7tar022_rs6zMmcpWepcHTxvMmAzrvz6KRqGo403d6rn2Uk8KbVdNT79Uy41Lwf2qtxkUZMpz16qouz8sUiAiMvp_6xsz4pdn5sES5zv4vAYR_-217LRZZ9F8XUui2SdhrtgF6e_Mvy5qpQArq0V16e1RSBlUIb5Oi7_KFvHEKg9_SCu4IKBoTRGU6INbjjMpZZLayQxhgvDwZ0qVxgplSWEMCGoQBg3rlaS4pqkhMkmjCHMSsKoYYQow9VXuEClMHi5tGZUMEEJx11KXaaottZQxqkytq3bFFFGc8WUJsaapgqVLtM4Uss0BaVGSUe5moCEMooRDkYNQ1dZZrlGM5ZITYgGxlwlpGGGCU004ZR9_aJdSTTTWqBhYoQFRcpdZKbEUm4aWLcQynFuBVWScEsQ5hBXg55RQAnj4Nx0whAplNBUEDQOCrjtWNcinTacaqaIFqxpxBWCUWisoSJlQsIKR7uUoFuuuIYJIN-WIQSqWg5SilP8bxhBR86VYtIqLoQV2tAGJLAO-oGONIQxZdsEEh1aJYjgEJkJ20QKBnbKCMituKS8lYxxdAlVrUaXqtFCu9xa3IONMFBa0bpqKZVKakPQvJJXyEAbTayx1kIOYMxlUqGKgPdcaHV1H01YiVgLtWVDRbuK4Ge0pwT0Yk2UMUIpZQgRyKeYaKK4Ri3OpSIUdZHMuBCUCsmMAnidBAo74SdnUE9aTEVjFBWNWBhdGAO6ppWfuwSNEQirCARkrPVJSE4hCW0GkdArBtkwroKjjAWphh8XqMg5eoLEqhlMBkXhMexECkU5Mw1ndAkZNfJbSSlsE66UmAlDuNH4NJMg3WatqGSMQUCrWneYsUiGdrllYN4Qti7sx0xASXBm9toYlDUQVEv0jWG9gqCkLfhisLCl7S6BHsZKoTMMNfb0OsBoCI1SBscIopu9wRY384ZRwG2uNBhaLDaH5MxCefgGiDeDqrkx2C3sjW4ZQmUwgflYQ0Wk0D_bFwiP7So-XB8YDoMkhCKNLgyCiZ-fn_8FWhH0bg==','knowledge_dat':null,'commit_tag_used':'v3_b0d8eda'}],'data':{'nb_cols':55,'nb_lines':[[{'file_type':'nominal','nb_lines':47182},{'file_type':'nominal','nb_lines':70885},{'file_type':'nominal','nb_lines':109684},{'file_type':'nominal','nb_lines':74228},{'file_type':'nominal','nb_lines':155042},{'file_type':'nominal','nb_lines':148639}]]},'toolchain_type':'gcc','only_emulators':false},'sign':137468,'license_key':'***'}",
     "compile_emulators": true,
     "compile_library": true,
     "data": {
@@ -17,39 +17,35 @@
             [
                 {
                     "file_type": "nominal",
-                    "nb_lines": 50357
+                    "nb_lines": 47182
                 },
                 {
                     "file_type": "nominal",
-                    "nb_lines": 17271
+                    "nb_lines": 70885
                 },
                 {
                     "file_type": "nominal",
-                    "nb_lines": 40787
+                    "nb_lines": 109684
                 },
                 {
                     "file_type": "nominal",
-                    "nb_lines": 59474
+                    "nb_lines": 74228
                 },
                 {
                     "file_type": "nominal",
-                    "nb_lines": 26622
+                    "nb_lines": 155042
                 },
                 {
                     "file_type": "nominal",
-                    "nb_lines": 39489
-                },
-                {
-                    "file_type": "nominal",
-                    "nb_lines": 100094
+                    "nb_lines": 148639
                 }
             ]
         ]
     },
     "learning_min_lines": null,
     "lib_limited": false,
-    "library_id": "6a99400cd097fef61cf265dc",
-    "library_md5sum": "17785cd48c50c4cf11e283aaa2751c5c",
+    "library_id": "6ae8b8a9c2695a65a3885adf",
+    "library_md5sum": "5568d20dc6b3d25e2d0e968e6afd71e3",
     "mcu": "cortex-m4_st_stm32g4_b-g473e-zest1s",
     "mcu_cpn": "B-G473E-ZEST1S",
     "mcu_display_name": "B-G473E-ZEST1S - STMicroelectronics",
@@ -58,18 +54,18 @@
     "mcu_type": "cortex-m4",
     "mcu_vendor": "STMicroelectronics",
     "optimization_info": {
-        "creation_date": "2026-08-24T12:32:37+00:00",
+        "creation_date": "2026-11-02T08:48:50+00:00",
         "max_flash": 512000,
         "max_ram": 128000,
-        "optimization_global_id": "1703a6e03202543409679ebeed87c3f7",
+        "optimization_global_id": "2e2d1f70d8aa5e2abf81a8f42fec29aa",
         "progression": {
             "cpu_info": {
                 "cpu_nb_cores": 8,
                 "cpu_nb_cores_for_optimization": 5
             },
-            "elapsed_time": 2919,
-            "evals_done": 115,
-            "optimization_progress": 0.00575,
+            "elapsed_time": 3951,
+            "evals_done": 167,
+            "optimization_progress": 0.00835,
             "state": "paused"
         },
         "version": {
@@ -79,13 +75,13 @@
     },
     "performance": {
         "memory_usage": {
-            "estimated_flash": 892,
+            "estimated_flash": 672,
             "estimated_flash_knowledge": null,
             "estimated_ram": 464
         },
         "performance": {
-            "main_kpi": 0.9944,
-            "score": 0.9827
+            "main_kpi": 0.9884,
+            "score": 0.9632
         }
     },
     "request_type": "library",
