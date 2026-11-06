@@ -4,9 +4,12 @@
   },
   {
     "normalize": {
-      "method": "robust",
-      "q_low": 0.31,
-      "q_high": 0.62
+      "method": "zscore"
+    }
+  },
+  {
+    "pca": {
+      "explained_variance": 0.9
     }
   },
   {

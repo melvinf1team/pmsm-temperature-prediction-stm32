@@ -35,11 +35,15 @@ provided that the following conditions are met:
 #include <stdint.h>
 
 /* NEAI ID */
-#define NEAI_ID "6ae8b8a9c2695a65a3885adf"
+#define NEAI_ID "6aec52b312301dde43125606"
 
 /* Input signal configuration */
 #define NEAI_INPUT_SIGNAL_LENGTH 1
 #define NEAI_INPUT_AXIS_NUMBER 55
+
+
+/* Regression configuration */
+#define NEAI_NUMBER_OF_TARGETS 1
 
 /* NEAI State Enum */
 enum neai_state {
@@ -94,6 +98,14 @@ int neai_get_input_signal_size(void);
 int neai_get_axis_number(void);
 
 
+/* ===== Specific regression getter functions ===== */
+/**
+ * @brief  Get the number of targets in the regression model.
+ * @return Number of targets.
+ */
+int neai_get_number_of_targets(void);
+
+
 #ifdef __cplusplus
 }
 #endif
@@ -108,5 +120,5 @@ WARNING: Respect the structures, types, and buffer sizes; only variable names ma
 
 enum neai_state state;   // Captures return states from NEAI functions
 float input_signal[NEAI_INPUT_SIGNAL_LENGTH * NEAI_INPUT_AXIS_NUMBER];   // Input signal buffer
-float prediction;  // Predicted value by regression function
+float prediction[NEAI_NUMBER_OF_TARGETS];  // Predicted values by regression function
 ============= */

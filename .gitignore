@@ -36,3 +36,7 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Others
+*.docx
+Essai_pelm5643.pdf
