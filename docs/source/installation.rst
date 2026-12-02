@@ -13,6 +13,19 @@ You need:
 * NanoEdge AI Studio to train or replace the model;
 * read/write access to the board's COM port.
 
+Some CMSIS files of the firmware projects have long paths. With the Windows
+260-character limit, clone the repository into a short folder (for example
+`C:\dev`) or enable long paths before cloning:
+
+.. code-block:: powershell
+
+   git config --global core.longpaths true
+   git clone https://github.com/melvinf1team/pmsm-temperature-prediction-stm32.git
+
+The demo `.exe` (`demo/dist`) and the ready-to-flash firmware
+(`demo/firmware`) are versioned, so the demo runs from a clone without
+Python.
+
 Python installation
 -------------------
 
@@ -74,6 +87,19 @@ Useful options:
    python .\pretraitement\preprocess_logs_ewma.py --frequency-hz 10
    python .\pretraitement\preprocess_logs_ewma.py --include-time
 
+The delta and thermal preprocessings use the same logs. For a new model, the
+thermal one is recommended; `--evaluate` prints the leave-one-log-out error of
+a Ridge model on the processed logs:
+
+.. code-block:: powershell
+
+   python .\pretraitement\preprocess_logs_thermal.py --evaluate
+   python .\pretraitement\preprocess_logs_delta.py
+   python .\pretraitement\preprocess_logs_thermal.py --header --include-temperatures --output-dir pretraitement\logs_inspect_thermal
+
+The last command writes files for inspection only (column names and
+temperatures): never import them into NanoEdge AI.
+
 Import and build the firmware projects
 --------------------------------------
 
@@ -88,23 +114,37 @@ Select the `Debug` or `Release` configuration, then run **Clean Project** and
 validation project reference `AI_Model/libneai.a`.
 
 Always perform a clean build after changing `APP_NEAI_MODEL_ENABLED` or
-replacing a NanoEdge export.
+`APP_NEAI_TARGET`, or after replacing a NanoEdge export (see
+:doc:`validation_ia` for the choice of both settings).
+
+The demo `.hex` is rebuilt without opening the IDE, in a temporary copy of
+the project:
+
+.. code-block:: powershell
+
+   powershell -ExecutionPolicy Bypass -File .\demo\tools\build_firmware.ps1
 
 Checks without hardware
 -----------------------
 
-From the repository root, one command runs the five unit-test files of
-`tests/unit` and the three consistency checks of `tests/consistency`:
+From the repository root, one command runs the unit-test files of
+`tests/unit` (including the firmware C harnesses of `tests/firmware`, skipped
+without the STM32CubeIDE GNU toolchain) and the consistency checks of
+`tests/consistency`:
 
 .. code-block:: powershell
 
    python .\tests\run_all.py
 
-It prints one `PASS`/`FAIL` line per script; all eight pass in about 10 s.
+It prints one `PASS`/`FAIL` line per script.
 Every script can also be run alone; `tests/README.md` describes them.
 
-The following UART checks require a programmed board and must match the
-compiled mode:
+The following UART checks need the board flashed with `firmware_validation`
+(not the acquisition firmware, which stays silent until the dashboard sends
+`LOG_START`), built in the mode the command expects:
+`APP_NEAI_MODEL_ENABLED = 1U` for `--mode model`, `0U` for the emulator
+modes, with `APP_NEAI_TARGET` at `0U`, `1U`, or `2U` for `emulator`,
+`emulator-delta`, or `emulator-thermal` (see :doc:`validation_ia`):
 
 .. code-block:: powershell
 

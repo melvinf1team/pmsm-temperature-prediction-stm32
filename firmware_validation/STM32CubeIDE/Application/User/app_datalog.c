@@ -32,12 +32,19 @@
 #define APP_DATALOG_MAX_FLOAT_WHOLE      4294967040.0f
 #define APP_DATALOG_RX_QUEUE_SIZE          256U
 #define APP_DATALOG_RX_LINE_SIZE            64U
+/* Queued by the USART1 interrupt when a byte was lost or damaged (overrun,
+ * framing, or noise error, or full queue): the line in progress is dropped. */
+#define APP_DATALOG_RX_ERROR_MARK          0x00U
+#define APP_DATALOG_USART_READY_WAIT     100000UL
 #define APP_EWMA_SNAPSHOT_MAGIC           0x45574D41UL
-#define APP_EWMA_SNAPSHOT_VERSION         2UL
+/* 3: i_s2 added as twelfth EWMA signal; older snapshots are discarded. */
+#define APP_EWMA_SNAPSHOT_VERSION         3UL
 #define APP_EWMA_SNAPSHOT_COUNT           2U
 
-_Static_assert(PREPROCESS_EWMA_OUTPUT_COUNT == 55U,
-               "The NanoEdge pipeline requires exactly 55 features");
+_Static_assert(PREPROCESS_EWMA_BASE_OUTPUT_COUNT == 55U,
+               "The NanoEdge pipeline requires the 55-feature contract");
+_Static_assert(PREPROCESS_EWMA_OUTPUT_COUNT == 60U,
+               "The preprocessing vector is the 55-feature contract plus i_s2");
 
 typedef enum
 {
@@ -77,6 +84,8 @@ static volatile uint16_t rx_head = 0U;
 static volatile uint16_t rx_tail = 0U;
 static char rx_line[APP_DATALOG_RX_LINE_SIZE];
 static uint16_t rx_index = 0U;
+static bool rx_line_damaged = false;
+static bool rx_line_too_long = false;
 
 static uint32_t AppDatalog_Crc32Update(uint32_t crc,
                                       const volatile void *data,
@@ -199,6 +208,26 @@ static void AppDatalog_TakeOverUsart1(void)
   LL_USART_ClearFlag_NE(USART1);
 
   HAL_NVIC_DisableIRQ(USART1_IRQn);
+
+  /* The generated init disables the FIFOs: with a single receive register,
+   * a byte arriving while the USART1 interrupt is held off (FOC interrupt,
+   * DS18B20 critical section) for more than one byte time (87 us at
+   * 115200 baud) overwrote the previous one and damaged the commands. The
+   * 8-byte FIFO gives about 0.7 ms. FIFOEN can only change while the USART
+   * is disabled. */
+  LL_USART_Disable(USART1);
+  LL_USART_SetTXFIFOThreshold(USART1, LL_USART_FIFOTHRESHOLD_1_8);
+  LL_USART_SetRXFIFOThreshold(USART1, LL_USART_FIFOTHRESHOLD_1_8);
+  LL_USART_EnableFIFO(USART1);
+  LL_USART_Enable(USART1);
+  for (uint32_t wait = 0U; wait < APP_DATALOG_USART_READY_WAIT; wait++)
+  {
+    if ((LL_USART_IsActiveFlag_TEACK(USART1) != 0U) &&
+        (LL_USART_IsActiveFlag_REACK(USART1) != 0U))
+    {
+      break;
+    }
+  }
 }
 
 static uint16_t AppDatalog_TxQueueFree(void)
@@ -252,6 +281,12 @@ static void AppDatalog_RxPush(uint8_t value)
     rx_queue[rx_head] = value;
     rx_head = next;
   }
+  else
+  {
+    /* Full queue: the byte is lost, so the line in progress is damaged. */
+    rx_queue[(rx_head + APP_DATALOG_RX_QUEUE_SIZE - 1U) % APP_DATALOG_RX_QUEUE_SIZE] =
+      APP_DATALOG_RX_ERROR_MARK;
+  }
 }
 
 static bool AppDatalog_RxPop(uint8_t *value)
@@ -268,17 +303,26 @@ static bool AppDatalog_RxPop(uint8_t *value)
 
 void AppDatalog_OnUsart1Irq(void)
 {
+  bool damaged = false;
+
   if (LL_USART_IsActiveFlag_ORE(USART1))
   {
     LL_USART_ClearFlag_ORE(USART1);
+    damaged = true;
   }
   if (LL_USART_IsActiveFlag_FE(USART1))
   {
     LL_USART_ClearFlag_FE(USART1);
+    damaged = true;
   }
   if (LL_USART_IsActiveFlag_NE(USART1))
   {
     LL_USART_ClearFlag_NE(USART1);
+    damaged = true;
+  }
+  if (damaged)
+  {
+    AppDatalog_RxPush(APP_DATALOG_RX_ERROR_MARK);
   }
 
   while (LL_USART_IsActiveFlag_RXNE_RXFNE(USART1))
@@ -455,6 +499,11 @@ static void AppDatalog_SerialTask(void)
 
   while (AppDatalog_RxPop(&value))
   {
+    if (value == APP_DATALOG_RX_ERROR_MARK)
+    {
+      rx_line_damaged = true;
+      continue;
+    }
     if (value == '\r')
     {
       continue;
@@ -462,8 +511,23 @@ static void AppDatalog_SerialTask(void)
     if (value == '\n')
     {
       rx_line[rx_index] = '\0';
-      AppDatalog_HandleCommand(rx_line);
+      /* A damaged line gets an error the host can retry; an empty line is
+       * ignored. */
+      if (rx_line_damaged)
+      {
+        (void)AppDatalog_UartQueueText("ERR,RX_DAMAGED\r\n");
+      }
+      else if (rx_line_too_long)
+      {
+        (void)AppDatalog_UartQueueText("ERR,RX_LINE_TOO_LONG\r\n");
+      }
+      else if (rx_index > 0U)
+      {
+        AppDatalog_HandleCommand(rx_line);
+      }
       rx_index = 0U;
+      rx_line_damaged = false;
+      rx_line_too_long = false;
       continue;
     }
 
@@ -475,9 +539,12 @@ static void AppDatalog_SerialTask(void)
       }
       else
       {
-        rx_index = 0U;
-        (void)AppDatalog_UartQueueText("ERR,RX_LINE_TOO_LONG\r\n");
+        rx_line_too_long = true;
       }
+    }
+    else
+    {
+      rx_line_damaged = true;
     }
   }
 }
@@ -686,7 +753,9 @@ static void AppDatalog_SendDataLine(void)
   float predicted_temperature_c;
 
   if (!D6TIR_GetTemperatureC(&actual_temperature_c) ||
-      !AppAiModel_Predict(preprocess_features, &predicted_temperature_c))
+      !AppAiModel_Predict(preprocess_features,
+                          input.ds18b20_temp_c,
+                          &predicted_temperature_c))
   {
     return;
   }
@@ -706,14 +775,30 @@ static void AppDatalog_SendDataLine(void)
                              &used,
                              ";",
                              AppMotorControl_GetLoadSetpointA());
+  /* Not model inputs: the DS18B20 ambient temperature and its EWMA used as
+   * the ambient reference of the thermal model, recorded for analysis. */
+  AppDatalog_LineAppendFloat(app_datalog_line,
+                             sizeof(app_datalog_line),
+                             &used,
+                             ";",
+                             input.ds18b20_temp_c);
+  AppDatalog_LineAppendFloat(app_datalog_line,
+                             sizeof(app_datalog_line),
+                             &used,
+                             ";",
+                             preprocess_features[APP_AI_MODEL_AMBIENT_REF_INDEX]);
 #else
-  for (size_t index = 0U; index < PREPROCESS_EWMA_OUTPUT_COUNT; index++)
+  /* Serial Emulator: exactly the model inputs (55, 50, or 20 by APP_NEAI_TARGET). */
+  float model_inputs[APP_AI_MODEL_INPUT_COUNT];
+
+  AppAiModel_SelectInputs(preprocess_features, model_inputs);
+  for (size_t index = 0U; index < APP_AI_MODEL_INPUT_COUNT; index++)
   {
     AppDatalog_LineAppendFloat(app_datalog_line,
                                sizeof(app_datalog_line),
                                &used,
                                (index == 0U) ? "" : ";",
-                               preprocess_features[index]);
+                               model_inputs[index]);
   }
 #endif
 
@@ -734,6 +819,8 @@ void AppDatalog_Init(void)
   rx_head = 0U;
   rx_tail = 0U;
   rx_index = 0U;
+  rx_line_damaged = false;
+  rx_line_too_long = false;
 
   D6TIR_Init();
   DS18B20_Init();

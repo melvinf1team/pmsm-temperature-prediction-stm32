@@ -16,9 +16,9 @@ tests/
 │   ├── d6t_calibration.py        Live D6T map and pixel choice (firmware_acquisition)
 │   └── check_nanoedge_serial.py  UART contract of firmware_validation
 ├── consistency/      Cross-checks between Python, firmwares, and generated files
-│   ├── validate_motor_limits.py       Motor, B2, PROFILE preset, and TB-200S limits everywhere
-│   ├── validate_neai_export.py        NanoEdge AI export structure
-│   └── validate_preprocess_parity.py  Embedded EWMA features against pandas
+│   ├── validate_motor_limits.py       Motor, B2, PROFILE preset, TB-200S, and D6T age limits everywhere
+│   ├── validate_neai_export.py        NanoEdge AI export structure for the selected APP_NEAI_TARGET
+│   └── validate_preprocess_parity.py  Embedded EWMA features (55 + thermal) against pandas
 └── unit/             Unit tests of the Python tools (no board, no window)
     ├── test_calibrate_tb200s.py
     ├── test_check_wiring.py
@@ -26,8 +26,11 @@ tests/
     ├── test_fault_diagnostics.py
     ├── test_motor_datalog_gui_dashboard.py
     ├── test_motor_firmware_safety.py
+    ├── test_preprocess_logs_delta.py
     ├── test_preprocess_logs_ewma.py
-    └── test_temperature_validation_gui.py
+    ├── test_preprocess_logs_thermal.py
+    ├── test_temperature_validation_gui.py
+    └── test_virtual_sensor_demo.py
 ```
 
 ## Quick reference
@@ -41,6 +44,7 @@ tests/
 | Choose the D6T pixel logged as `d6t_temp_c` | `python .\tests\bench\d6t_calibration.py --port COM5` |
 | Try the D6T tool without a board | `python .\tests\bench\d6t_calibration.py --demo` |
 | Check the validation firmware stream | `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode model` |
+| Check the Serial Emulator stream of the thermal model | `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-thermal` |
 | Run a single check | `python .\tests\unit\test_check_wiring.py` (any script runs alone) |
 
 ## Checks without a board
@@ -52,16 +56,28 @@ its duration. The output of a failing script is printed below its line;
 passes.
 
 ```text
-  unit/test_check_wiring.py                   PASS    1.6 s
+  unit/test_calibrate_tb200s.py               PASS    1.6 s
   ...
   consistency/validate_preprocess_parity.py   PASS    4.0 s
 
-10/10 passed in 19 s.
+14/14 passed in 70 s.
 ```
 
 `validate_preprocess_parity.py` replays all logs of `datalogging/logs` through
-the embedded preprocessing. `test_d6t_calibration.py` also fails if the two
-firmwares log different D6T pixels.
+the embedded preprocessing; without a log yet, it checks a synthetic 10 Hz log
+in the DeWalt ranges. It compares the 55 features with
+`preprocess_logs_ewma.py`, and the 20 thermal inputs and the ambient reference
+with `preprocess_logs_thermal.py`; it also checks that the
+`PreprocessEwmaSignal_t` enum, the `app_ai_model_thermal_signals` table, and
+`APP_AI_MODEL_AMBIENT_REF_SPAN_INDEX` follow the Python scripts.
+`validate_neai_export.py` reads `APP_NEAI_TARGET` and checks the number of
+axes, the order file (`feature_order_delta.txt` or
+`feature_order_thermal.txt`), and, for a Ridge export, the artifacts (z-score,
+robust, or min-max normalization) of the library in `AI_Model`. It prints a
+warning, without failing, when the Ridge alpha is below 0.1.
+`test_d6t_calibration.py` also fails if the two firmwares log different D6T
+pixels. `test_virtual_sensor_demo.py` checks the demo logic (board discovery,
+simulated board, session recording) without opening a window.
 
 ## Compiled firmware safety checks
 
@@ -78,7 +94,12 @@ and Id inhibition until the sequence is complete. B2/PROFILE behavior is
 also checked separately.
 Fault-report tests reproduce a 5010 rpm overspeed stop, verify capture before
 the brake resets, retry a full UART queue, preserve the first stop cause,
-and ensure persistent faults are reported once. `foc_timing_harness.c`
+and ensure persistent faults are reported once. `d6t_freshness_harness.c`
+runs the real `d6t_ir.c` of both firmwares against an emulated D6T on the
+bit-banged I2C bus: NACK, wrong PEC, sensor stuck mid-byte, and clock
+stretching are retried within 50 ms, the reading stays fresh, and only 3 s
+without a valid frame reports the sensor lost (`NaN`, 1 s polling).
+`foc_timing_harness.c`
 runs `app_foc_timing.c` of both firmwares: start delay against the ideal
 schedule, overrun capture, CYCCNT wrap, and the interrupt-free window.
 `unit/test_fault_diagnostics.py` checks the shared decoding of `#FAULT`,
@@ -198,8 +219,9 @@ Both projects use the same driver. Each setting is a `#define` at the top of
 | I2C pins | `D6TIR_SCL_GPIO_Port` / `D6TIR_SCL_Pin`, `D6TIR_SDA_GPIO_Port` / `D6TIR_SDA_Pin` | `PB6` (CN10-27), `PB9` (CN10-24) |
 | I2C address and read command | `D6TIR_I2C_ADDR_7BIT`, `D6TIR_READ_COMMAND` | `0x0A`, `0x4C` |
 | Frame size | `D6TIR_FRAME_SIZE` | 35 bytes: PTAT, 16 pixels, PEC |
-| Read period | `D6TIR_PERIOD_PRESENT_MS`, `D6TIR_PERIOD_MISSING_MS` | 250 ms, 2000 ms while the sensor is missing |
-| I2C bit timing | `D6TIR_HALF_PERIOD_US`, `D6TIR_SCL_WAIT_US` | 5 us, 100 us |
+| Read period | `D6TIR_PERIOD_PRESENT_MS`, `D6TIR_RETRY_MS`, `D6TIR_PERIOD_MISSING_MS` | 250 ms, 50 ms after a failed frame, 1000 ms once the sensor is missing |
+| Sensor lost | `D6TIR_LOST_AFTER_MS` | 3000 ms without a valid frame (CSV `NaN`) |
+| I2C bit timing | `D6TIR_HALF_PERIOD_US`, `D6TIR_SCL_WAIT_US` | 5 us, 2000 us (D6T clock stretching) |
 | Accepted range | `D6TIR_ReadTemperature()` | -40.0 to 200.0 °C |
 | Pixel count | `D6TIR_PIXEL_COUNT` in `firmware_acquisition/tets_motor_dewalt/Inc/d6t_ir.h` | 16 |
 
@@ -257,7 +279,7 @@ values read on the bench:
    response in Iq, verdicts, and the proposed `#define` lines.
 
 The report (`.txt`) and every reading (`.csv`) are written to
-`tests/bench/calibration_reports/`. Useful options: `--cycles` (default 2),
+`tests/bench/calibration_reports/` (created on first run, not versioned). Useful options: `--cycles` (default 2),
 `--step` (default 0.025 A), `--settle` (default 8 s), `--warmup` (default
 120 s, `0` to skip), `--skip-diag`, `--cal LOW_V LOW_A HIGH_V HIGH_A` when
 the flashed constants differ from the source, and `--speed`, `--iq-limit`,
@@ -275,4 +297,11 @@ With `firmware_validation` flashed in the matching mode:
 ```powershell
 python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode model
 python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator
+python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-delta
+python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-thermal
 ```
+
+`model` needs `APP_NEAI_MODEL_ENABLED = 1U` and reads 20 lines of five fields
+(three with an older firmware). The three emulator modes need
+`APP_NEAI_MODEL_ENABLED = 0U` and `APP_NEAI_TARGET` at `0U` (55 values),
+`1U` (50) or `2U` (20).

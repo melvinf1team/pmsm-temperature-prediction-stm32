@@ -477,7 +477,7 @@ int main(void)
   for (int i = 0; i < 10; i++) step(100U);
   CHECK(mock_id_ref == 0 && app_active_id_a == 0.0f);
   CHECK(mock_current_limit <= FIXP16(30.0f));
-  CHECK(mock_max_age == 1000U);
+  CHECK(mock_max_age == APP_MOTOR_D6T_MAX_AGE_MS);
 
   /* Stop, startup and any external reconfiguration clear the old Id. */
   AppMotorControl_Stop();

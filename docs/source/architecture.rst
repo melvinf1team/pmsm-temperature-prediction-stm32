@@ -13,9 +13,12 @@ Responsibilities:
 * the acquisition firmware controls the motor, reads sensors, enforces safety
   limits, drives the TB-200S DAC setpoint, and responds to dashboard commands;
 * the dashboard manages the serial session, display, and raw CSV file;
-* preprocessing turns measurements into a training dataset;
-* the validation firmware reproduces the 55 features and, depending on its
-  configuration, calls the NanoEdge AI library;
+* preprocessing turns measurements into a training dataset (absolute,
+  rise, or thermal model, see :doc:`pretraitement`);
+* the validation firmware reproduces the features of the selected model and,
+  depending on its configuration, calls the NanoEdge AI library;
+* `validation/plot_validation_ia.py` turns a validation session into a
+  report, and `demo/` shows the prediction full screen for workshops;
 * `tests` holds the bench tools (`bench/`: wiring check, D6T pixel
   calibration, NanoEdge serial check), the consistency checks, and the unit
   tests.
@@ -31,7 +34,7 @@ Responsibilities:
                                |
                           PC commands
 
-   raw CSV --> Python preprocessing --> target + 55 features --> NanoEdge AI
+   raw CSV --> Python preprocessing --> target + 55/50/20 features --> NanoEdge AI
                                                                    |
                                                                    v
    D6T + DS18B20 + MCSDK --> validation firmware --> features or prediction
@@ -82,9 +85,15 @@ standalone data logging. The feature period is fixed at 100 ms (10 Hz) in
 
 `APP_NEAI_MODEL_ENABLED` selects the UART contract at compile time:
 
-* `0U`: 55 numeric values for the Serial Emulator;
-* `1U`: `d6t_temp_c;predicted_temp_c;load_setpoint_a` for the validation
-  interface.
+* `0U`: the model inputs (55, 50, or 20 values) for the Serial Emulator;
+* `1U`: `d6t_temp_c;predicted_temp_c;load_setpoint_a;ds18b20_temp_c;ambient_ref_c`
+  for the validation interface and the demo.
+
+`APP_NEAI_TARGET` selects the model target and its inputs:
+`APP_NEAI_TARGET_ABSOLUTE` (55 features, current library),
+`APP_NEAI_TARGET_DELTA` (50 features, prediction = `ds18b20_temp_c` + rise),
+or `APP_NEAI_TARGET_THERMAL` (20 EWMAs, prediction = `EWMA(ds18b20_temp_c)`
++ rise).
 
 The validation logger also owns USART1 reception. Its deliberately small
 control protocol accepts `PROFILE,<TOKEN>`, where the token is `STABLE`,
@@ -131,6 +140,13 @@ voltages, mechanical speed, and d/q currents. Five quantities are derived:
 Each of these eleven signals is kept as an instantaneous value and given four
 EWMAs: :math:`11 \times (1 + 4) = 55` features. The D6T target has no EWMA.
 
+The thermal model (`preprocess_logs_thermal.py`) adds
+:math:`i\_s2 = i_s^2` and keeps only the four EWMAs of `motor_uq_v`, the
+speed, `i_s`, `S_el`, and `i_s2` (20 features). Its target is
+`d6t_temp_c - EWMA(ds18b20_temp_c)` with span 31800 at 10 Hz. The validation
+firmware computes the 55 features followed by `i_s2` and its EWMAs (60
+values) and selects the inputs of the model in that vector.
+
 EWMA sampling rate
 ------------------
 
@@ -153,8 +169,9 @@ Architecture limitations
 ------------------------
 
 * There is no versioned standalone firmware build outside STM32CubeIDE.
-* A replacement model is valid only if the 55 axes, their order, the
-  hard-float ABI, and the NanoEdge API remain compatible.
+* A replacement model is valid only if its number of axes and their order
+  match `APP_NEAI_TARGET`, and the hard-float ABI and the NanoEdge API remain
+  compatible.
 * Python rescaling assumes the timestamps represent the sampling rate; an
   incorrect forced frequency changes the EWMAs' temporal memory.
 * Replacing invalid feature values with zero may conceal a missing sensor

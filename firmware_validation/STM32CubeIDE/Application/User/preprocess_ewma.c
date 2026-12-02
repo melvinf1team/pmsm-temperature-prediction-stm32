@@ -27,12 +27,12 @@ static void PreprocessEwma_BuildSignals(
   float i_s;
   float apparent_power;
 
-  signals[0] = input->ds18b20_temp_c;
-  signals[1] = input->motor_ud_v;
-  signals[2] = input->motor_uq_v;
-  signals[3] = input->motor_speed_mech_rpm;
-  signals[4] = input->motor_id_a;
-  signals[5] = input->motor_iq_a;
+  signals[PREPROCESS_EWMA_SIGNAL_DS18B20_TEMP_C] = input->ds18b20_temp_c;
+  signals[PREPROCESS_EWMA_SIGNAL_MOTOR_UD_V] = input->motor_ud_v;
+  signals[PREPROCESS_EWMA_SIGNAL_MOTOR_UQ_V] = input->motor_uq_v;
+  signals[PREPROCESS_EWMA_SIGNAL_MOTOR_SPEED_MECH_RPM] = input->motor_speed_mech_rpm;
+  signals[PREPROCESS_EWMA_SIGNAL_MOTOR_ID_A] = input->motor_id_a;
+  signals[PREPROCESS_EWMA_SIGNAL_MOTOR_IQ_A] = input->motor_iq_a;
 
   u_s = sqrtf((input->motor_ud_v * input->motor_ud_v) +
               (input->motor_uq_v * input->motor_uq_v));
@@ -40,11 +40,13 @@ static void PreprocessEwma_BuildSignals(
               (input->motor_iq_a * input->motor_iq_a));
   apparent_power = 1.5f * u_s * i_s;
 
-  signals[6] = u_s;
-  signals[7] = i_s;
-  signals[8] = apparent_power;
-  signals[9] = input->motor_speed_mech_rpm * i_s;
-  signals[10] = input->motor_speed_mech_rpm * apparent_power;
+  signals[PREPROCESS_EWMA_SIGNAL_U_S] = u_s;
+  signals[PREPROCESS_EWMA_SIGNAL_I_S] = i_s;
+  signals[PREPROCESS_EWMA_SIGNAL_S_EL] = apparent_power;
+  signals[PREPROCESS_EWMA_SIGNAL_SPEED_CURRENT] = input->motor_speed_mech_rpm * i_s;
+  signals[PREPROCESS_EWMA_SIGNAL_SPEED_POWER] = input->motor_speed_mech_rpm * apparent_power;
+  /* Copper-loss proxy of the thermal model (pretraitement/preprocess_logs_thermal.py). */
+  signals[PREPROCESS_EWMA_SIGNAL_I_S2] = i_s * i_s;
 }
 
 void PreprocessEwma_Reset(PreprocessEwmaContext_t *context)

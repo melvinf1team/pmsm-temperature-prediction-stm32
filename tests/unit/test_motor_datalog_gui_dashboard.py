@@ -426,6 +426,21 @@ class FirmwareEventTests(unittest.TestCase):
         app.handle_firmware_event("#B2,STOP,motor_off")
         self.assertEqual(app.statuses, ["Motor stopped (B2)"])
 
+    def test_unrelated_lines_keep_the_board_motor_state(self) -> None:
+        # START MOTOR sets motor_running before the board answers; a status line
+        # arriving meanwhile must not make the pending start see a busy motor.
+        app = self.make_app()
+        app.board_motor_running = False
+        for line in ("#LOG_ARMED", "#LOG_START", "#INFO,D6T_IR_DETECTED,d6t_temp_c_active",
+                     "#WARN,D6T_IR_NOT_DETECTED,d6t_temp_c=NaN", "#ACQ_IDLE,datalog_ms=100"):
+            app.handle_firmware_event(line)
+            self.assertFalse(app.board_motor_running, line)
+        app.handle_firmware_event("#PROFILE,START,VARIABLE_SPEED,random_rpm=3000-4000")
+        self.assertTrue(app.board_motor_running)
+        app.handle_firmware_event("#CONTROL,independent=1,motor=0,logging=1")
+        self.assertFalse(app.board_motor_running)
+        self.assertFalse(app.motor_running)
+
     def test_events_are_ignored_without_connection(self) -> None:
         app = self.make_app()
         app.is_running = False

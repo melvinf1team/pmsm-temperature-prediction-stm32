@@ -10,9 +10,11 @@ Main directories
    entry point is `motor_datalog_gui_dashboard.py`.
 
 `pretraitement/`
-   Prepares logs for NanoEdge AI Studio with
-   `preprocess_logs_ewma.py`. By default, results are written to
-   `pretraitement/logs_processed_ewma`.
+   Prepares logs for NanoEdge AI Studio. `preprocess_logs_ewma.py`
+   (55 features, absolute target) writes `pretraitement/logs_processed_ewma`;
+   `preprocess_logs_delta.py` (50 features) and `preprocess_logs_thermal.py`
+   (20 features, recommended for new models) write `logs_processed_delta` and
+   `logs_processed_thermal`.
 
 `firmware_acquisition/tets_motor_dewalt/`
    STM32CubeIDE/MCSDK project used with the dashboard. It receives PC commands,
@@ -21,13 +23,20 @@ Main directories
 
 `firmware_validation/`
    Standalone STM32CubeIDE project. It reproduces preprocessing at 10 Hz and
-   publishes either 55 features or the D6T measurement, model prediction, and
-   TB-200S command. It accepts four predefined speed/load profiles and a stop
-   command over USART1.
+   publishes either the model inputs (55, 50, or 20 features) or the D6T
+   measurement, model prediction, TB-200S command, DS18B20 temperature, and
+   ambient reference. It accepts four predefined speed/load profiles and a
+   stop command over USART1.
 
 `validation/`
-   PC interface for temperature comparison and CSV exports of validation
-   sessions.
+   PC interface for temperature comparison, CSV exports of validation
+   sessions, and `plot_validation_ia.py`, which turns a session into a
+   one-page report in `validation/outputs/`.
+
+`demo/`
+   Full-screen workshop demo (`virtual_sensor_demo.py`), its stand-alone
+   `.exe`, the ready-to-flash validation firmware, the flash launcher, and the
+   presenter tutorial in English and French.
 
 `tests/`
    `bench/` holds the tools that talk to the board: the wiring check
@@ -56,9 +65,12 @@ Processing flow
 2. The dashboard receives `#CSV_HEADER` followed by `DATA` rows and writes a
    nine-column semicolon-separated raw CSV file, including
    `load_setpoint_a`.
-3. Preprocessing keeps `d6t_temp_c` as the target, computes five physical
-   quantities, and adds four EWMAs for each of eleven explanatory variables.
-4. The target plus 55 features are imported into NanoEdge AI Studio.
+3. Preprocessing computes five physical quantities and the EWMAs of the
+   explanatory variables. The absolute preprocessing keeps `d6t_temp_c` as the
+   target with 55 features; the thermal preprocessing keeps the rise of
+   `d6t_temp_c` above the DS18B20 EWMA as the target and 20 EWMAs as inputs,
+   writes one row per second, and evaluates a Ridge model in leave-one-log-out.
+4. The target plus its features are imported into NanoEdge AI Studio.
 5. The model export is integrated into the validation firmware.
 6. Feature parity and serial output are checked before comparing the prediction
    with the D6T temperature.
@@ -66,16 +78,17 @@ Processing flow
 Generated files and sources of truth
 ------------------------------------
 
-The `datalogging/logs` and `pretraitement/logs_processed_ewma` directories,
-along with CSV files under `validation`, contain generated data. The sources
-of truth for reproducing the pipeline are:
+The `datalogging/logs` and `pretraitement/logs_processed_*` directories,
+along with CSV files and reports under `validation`, contain generated data.
+The sources of truth for reproducing the pipeline are:
 
 * the Python scripts and two YAML files;
 * the application modules of both firmware projects;
 * `firmware_validation/AI_Model/metadata.json` for the identity and properties
   of the NanoEdge AI export;
-* `firmware_validation/AI_Model/feature_order.txt` for the required order of
-  the 55 features.
+* `firmware_validation/AI_Model/feature_order.txt` for the order of the 55
+  features, and `feature_order_delta.txt` or `feature_order_thermal.txt` for
+  the inputs of a delta or thermal model.
 
 MCSDK, CMSIS, and HAL libraries are generated or third-party dependencies.
 Project-specific logic is mainly in the `STM32CubeIDE/Application/User`
@@ -84,7 +97,9 @@ directories and `Inc` headers.
 Scope of verification
 ---------------------
 
-Checks that require no hardware cover preprocessing parity, NanoEdge export
-consistency, and validation interface calculations. The UART contract test
-requires a connected board, and firmware builds require STM32CubeIDE. No
-continuous integration pipeline is versioned.
+Checks that require no hardware cover preprocessing parity (55 features and
+thermal inputs), NanoEdge export consistency with `APP_NEAI_TARGET`, the
+validation interface and demo logic, and, when STM32CubeIDE is installed, the
+firmware C harnesses. The UART contract test requires a connected board, and
+firmware builds require STM32CubeIDE. No continuous integration pipeline is
+versioned.

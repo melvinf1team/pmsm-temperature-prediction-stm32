@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import queue
 import sys
 import tempfile
@@ -24,6 +25,7 @@ from temperature_validation_gui import (
     SessionAccumulator,
     TemperatureValidationApp,
     build_profile_command,
+    csv_sample_row,
     is_transient_serial_error,
     normalize_profile,
     parse_control_response,
@@ -88,13 +90,13 @@ class SerialRecoveryTests(unittest.TestCase):
         self.assertEqual(warning_event[0], "serial_warning")
         self.assertEqual(sample_event[0], "sample")
         self.assertEqual(sample_event[1][0], 4)
-        self.assertEqual(sample_event[1][2:], (31.5, 32.25, None))
+        self.assertEqual(sample_event[1][2:], (31.5, 32.25, None, None, None))
 
     def test_reader_accepts_load_aware_frame_and_separates_profile_ack(self) -> None:
         stop_event = threading.Event()
         connection = FakeSerialConnection(
             stop_event,
-            [b"ACK,PROFILE,STABLE\n31.5;32.25;0.125\n"],
+            [b"ACK,PROFILE,STABLE\n31.5;32.25;0.125;21.5;20.75\n"],
         )
         app = SimpleNamespace(events=queue.Queue())
 
@@ -105,7 +107,7 @@ class SerialRecoveryTests(unittest.TestCase):
         self.assertEqual(control_event, ("control", (7, "ACK,PROFILE,STABLE")))
         self.assertEqual(sample_event[0], "sample")
         self.assertEqual(sample_event[1][0], 7)
-        self.assertEqual(sample_event[1][2:], (31.5, 32.25, 0.125))
+        self.assertEqual(sample_event[1][2:], (31.5, 32.25, 0.125, 21.5, 20.75))
 
 
 class ProfileProtocolTests(unittest.TestCase):
@@ -137,8 +139,20 @@ class ProfileProtocolTests(unittest.TestCase):
         self.assertEqual(parse_control_response("ERR,PROFILE"), ("error", None))
 
     def test_parser_accepts_two_field_lines(self) -> None:
-        self.assertEqual(parse_validation_line("30;31"), (30.0, 31.0, None))
-        self.assertEqual(parse_validation_line("30;31;0.2"), (30.0, 31.0, 0.2))
+        self.assertEqual(parse_validation_line("30;31"), (30.0, 31.0, None, None, None))
+        self.assertEqual(parse_validation_line("30;31;0.2"), (30.0, 31.0, 0.2, None, None))
+        with self.assertRaises(ValueError):
+            parse_validation_line("30;31;0.3")
+
+    def test_parser_reads_the_ds18b20_fields(self) -> None:
+        self.assertEqual(
+            parse_validation_line("30;31;0.15;21.25;20.5"), (30.0, 31.0, 0.15, 21.25, 20.5)
+        )
+        actual, predicted, load, ambient, reference = parse_validation_line("30;31;0.05;nan;20.5")
+        self.assertTrue(math.isnan(ambient))
+        self.assertEqual(reference, 20.5)
+        with self.assertRaises(ValueError):
+            parse_validation_line("30;31;0.15;21.25")
 
 
 class CommandSafetyTests(unittest.TestCase):
@@ -179,6 +193,72 @@ class CommandSafetyTests(unittest.TestCase):
 
         self.assertFalse(app.gui_started_motor)
         self.assertEqual(statuses, ["Collect only · no motor command sent"])
+
+    def test_unanswered_command_releases_the_profile_buttons(self) -> None:
+        refreshed: list[bool] = []
+        app = SimpleNamespace(
+            pending_control_command="PROFILE,STABLE",
+            pending_control_sent_s=100.0,
+            control_command_error=None,
+            update_profile_controls_state=lambda: refreshed.append(True),
+        )
+        expire = TemperatureValidationApp.expire_pending_control_command
+        self.assertFalse(expire(app, now=102.0))
+        self.assertEqual(app.pending_control_command, "PROFILE,STABLE")
+        self.assertTrue(expire(app, now=104.0))
+        self.assertIsNone(app.pending_control_command)
+        self.assertIn("PROFILE,STABLE", app.control_command_error)
+        self.assertEqual(refreshed, [True])
+        self.assertFalse(expire(app, now=200.0))
+
+    def make_command_app(self) -> SimpleNamespace:
+        stop_event = threading.Event()
+        connection = FakeSerialConnection(stop_event, [])
+        app = SimpleNamespace(
+            serial_connection=connection,
+            pending_control_command="PROFILE,STABLE",
+            pending_control_sent_s=100.0,
+            pending_control_last_sent_s=100.0,
+            pending_control_bytes=b"PROFILE,STABLE\n",
+            pending_control_attempts=1,
+            control_command_error=None,
+            motor_fault_text=None,
+            active_profile_token=None,
+            gui_started_motor=False,
+            update_profile_controls_state=lambda: None,
+            set_status=lambda _text, _color: None,
+        )
+        return app
+
+    def test_unanswered_command_is_sent_again(self) -> None:
+        app = self.make_command_app()
+        expire = TemperatureValidationApp.expire_pending_control_command
+        self.assertFalse(expire(app, now=100.5))
+        self.assertEqual(app.serial_connection.writes, [])
+        self.assertFalse(expire(app, now=101.0))
+        self.assertFalse(expire(app, now=102.0))
+        self.assertFalse(expire(app, now=102.9))
+        self.assertEqual(app.serial_connection.writes, [b"PROFILE,STABLE\n"] * 2)
+        self.assertTrue(expire(app, now=103.5))
+        self.assertIsNone(app.pending_control_command)
+
+    def test_damaged_command_is_sent_again_on_firmware_error(self) -> None:
+        app = self.make_command_app()
+        handle = TemperatureValidationApp.handle_control_response
+        handle(app, "ERR,RX_DAMAGED")
+        self.assertEqual(app.pending_control_command, "PROFILE,STABLE")
+        self.assertIsNone(app.control_command_error)
+        self.assertEqual(app.serial_connection.writes, [b"PROFILE,STABLE\n"])
+        handle(app, "ACK,PROFILE,STABLE")
+        self.assertIsNone(app.pending_control_command)
+        self.assertEqual(app.active_profile_token, "STABLE")
+
+    def test_other_firmware_error_is_reported_at_once(self) -> None:
+        app = self.make_command_app()
+        TemperatureValidationApp.handle_control_response(app, "ERR,THERMAL_PROTECTION")
+        self.assertIsNone(app.pending_control_command)
+        self.assertEqual(app.control_command_error, "ERR,THERMAL_PROTECTION")
+        self.assertEqual(app.serial_connection.writes, [])
 
     def test_disconnect_does_not_stop_a_motor_started_outside_the_gui(self) -> None:
         connection = FakeSerialConnection(threading.Event(), [])
@@ -298,10 +378,18 @@ class CsvSessionRecorderTests(unittest.TestCase):
             lines_before_close,
             [
                 "elapsed_s;d6t_temp_c;predicted_temp_c;signed_error_c;"
-                "absolute_error_c;cumulative_mae_c;load_setpoint_a",
-                "0.000;30.000000;31.250000;1.250000;1.250000;1.250000;0.125000",
+                "absolute_error_c;cumulative_mae_c;load_setpoint_a;"
+                "ds18b20_temp_c;ambient_ref_c",
+                "0.000;30.000000;31.250000;1.250000;1.250000;1.250000;0.125000;NaN;NaN",
             ],
         )
+
+    def test_recorder_writes_the_ds18b20_temperatures(self) -> None:
+        sample = SessionAccumulator().add(10.0, 30.0, 31.25, 0.15, 21.5, 20.75)
+
+        row = csv_sample_row(sample)
+
+        self.assertEqual(row[-2:], ("21.500000", "20.750000"))
 
 
 if __name__ == "__main__":

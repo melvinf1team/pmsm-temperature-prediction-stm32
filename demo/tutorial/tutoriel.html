@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démo Virtual Temperature Sensor · Guide de mise en route</title>
+<link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+
+<!-- ============================== COUVERTURE ============================== -->
+<section class="cover">
+  <img class="logo" src="../resources/st_wordmark_white.png" alt="STMicroelectronics">
+  <div class="kicker">Guide de mise en route · workshops et rendez-vous clients</div>
+  <h1>Virtual<br>Temperature Sensor</h1>
+  <div class="bar"></div>
+  <p class="lead">Ce guide vous permet d’installer et de présenter la démo, même sans connaissances
+  techniques. Comptez 15 minutes la première fois, puis 2 minutes avant chaque présentation.</p>
+  <div class="steps">
+    <div><div class="n">01 · une seule fois</div><div class="t">Programmer la carte moteur</div><div class="d">La carte qui pilote le moteur et fait tourner l’IA.</div></div>
+    <div><div class="n">02 · à chaque démo</div><div class="t">Lancer la démo</div><div class="d">Un double-clic, puis un seul bouton : démarrer ou arrêter le moteur.</div></div>
+  </div>
+  <div class="payoff"><span>L’étape 1 est déjà faite ? Allez directement à l’étape 2, «&nbsp;Lancer la démo&nbsp;».</span><img src="../resources/payoff_white.png" alt="Let’s make it happen."></div>
+</section>
+
+<!-- ============================== AVANT DE COMMENCER ============================== -->
+<section class="sheet">
+  <div class="section-head"><h2>Avant de commencer</h2><div class="when">À lire une fois</div></div>
+
+  <h3>Ce que montre la démo</h3>
+  <p>Le moteur n’a <strong>aucun capteur de température</strong> à l’intérieur. Le microcontrôleur STM32 qui le
+  pilote connaît déjà son courant et sa vitesse. Un modèle d’intelligence artificielle (NanoEdge AI),
+  qui tourne directement sur ce STM32, en déduit la température du moteur en temps réel.</p>
+  <p>Pour prouver que ça marche, un capteur infrarouge mesure le vrai moteur. L’écran affiche les deux
+  valeurs côte à côte : <strong>la mesure (en blanc)</strong> et <strong>l’estimation de l’IA (en jaune)</strong>.</p>
+
+  <h3>Le banc de démo</h3>
+  <p>Le banc vous est fourni déjà câblé. Branchez seulement les alimentations et le câble USB du ST-LINK de la carte moteur.</p>
+
+  <svg class="diagram" viewBox="0 22 700 278" role="img" aria-label="Schéma simplifié du banc">
+    <defs>
+      <style>
+        .bx { fill: #fff; stroke: #001E91; stroke-width: 1.6; }
+        .bxf { fill: #EEF2F6; stroke: #001E91; stroke-width: 1.6; }
+        .lb { font: 500 13px "ST Core", sans-serif; fill: #001E91; }
+        .sm { font: 400 10.5px "ST Core", sans-serif; fill: #4D5A7A; }
+        .usb { stroke: #FAD200; stroke-width: 4; fill: none; stroke-linecap: round; }
+        .usbo { stroke: #C8A800; stroke-width: 6; fill: none; stroke-linecap: round; opacity: .35; }
+        .pw { stroke: #001E91; stroke-width: 2.2; fill: none; }
+        .thin { stroke: #001E91; stroke-width: 1.4; fill: none; }
+        .ir { stroke: #001E91; stroke-width: 1.2; stroke-dasharray: 4 3; fill: none; }
+      </style>
+    </defs>
+    <!-- PC -->
+    <rect class="bx" x="14" y="92" width="130" height="86" rx="6"/>
+    <rect x="26" y="104" width="106" height="58" rx="2" fill="#001E91"/>
+    <rect x="40" y="128" width="30" height="3" fill="#fff"/><rect x="82" y="128" width="30" height="3" fill="#FAD200"/>
+    <text class="lb" x="79" y="198" text-anchor="middle">PC Windows</text>
+    <text class="sm" x="79" y="213" text-anchor="middle">la démo s’affiche ici</text>
+    <!-- Carte moteur -->
+    <rect class="bxf" x="268" y="150" width="170" height="78" rx="6"/>
+    <text class="lb" x="353" y="180" text-anchor="middle">Carte moteur</text>
+    <text class="sm" x="353" y="196" text-anchor="middle">B-G473E-ZEST1S + puissance</text>
+    <text class="sm" x="353" y="211" text-anchor="middle">STM32 + IA</text>
+    <!-- Capteur de température ambiante -->
+    <rect class="bx" x="160" y="36" width="96" height="36" rx="4"/>
+    <text class="sm" x="208" y="51" text-anchor="middle">capteur ambiant</text>
+    <text class="sm" x="208" y="64" text-anchor="middle">DS18B20</text>
+    <path class="thin" d="M208 72 C 208 120, 290 110, 300 150"/>
+    <!-- Contrôleur de frein -->
+    <rect class="bxf" x="300" y="28" width="118" height="58" rx="10"/>
+    <text class="lb" x="359" y="54" text-anchor="middle">Contrôleur frein</text>
+    <text class="sm" x="359" y="70" text-anchor="middle">TB-200S</text>
+    <path class="thin" d="M372 86 L372 150"/>
+    <text class="sm" x="380" y="122">consigne de charge</text>
+    <path class="pw" d="M418 57 C 480 57, 520 120, 566 162"/>
+    <text class="sm" x="430" y="48">courant du frein</text>
+    <!-- Moteur -->
+    <circle class="bx" cx="600" cy="189" r="40"/>
+    <circle cx="600" cy="189" r="9" fill="#001E91"/>
+    <text class="lb" x="600" y="250" text-anchor="middle">Moteur + frein</text>
+    <path class="pw" d="M438 189 L560 189"/>
+    <text class="sm" x="499" y="182" text-anchor="middle">3 fils</text>
+    <!-- Capteur IR -->
+    <rect class="bx" x="566" y="52" width="68" height="30" rx="4"/>
+    <text class="sm" x="600" y="71" text-anchor="middle">infrarouge</text>
+    <path class="ir" d="M585 82 L590 150 M600 82 L600 150 M615 82 L610 150"/>
+    <text class="sm" x="600" y="40" text-anchor="middle">capteur de référence</text>
+    <!-- Alimentation -->
+    <rect class="bx" x="283" y="258" width="140" height="34" rx="4"/>
+    <text class="lb" x="353" y="280" text-anchor="middle">Alimentation du banc</text>
+    <path class="pw" d="M353 258 L353 228"/>
+    <!-- USB PC -> carte moteur -->
+    <path class="usbo" d="M144 150 C 200 150, 210 189, 268 189"/>
+    <path class="usb" d="M144 150 C 200 150, 210 189, 268 189"/>
+    <text class="sm" x="14" y="246">câble USB vers le ST-LINK de la carte moteur :</text>
+    <text class="sm" x="14" y="260">programmation et données de la démo</text>
+  </svg>
+  <p class="sm" style="font-size:8.8pt;color:var(--muted);margin-top:1mm">Schéma simplifié : la disposition réelle de votre banc peut être différente.</p>
+
+  <div class="warn">
+    <span class="h">Sécurité</span>
+    <ul>
+      <li>Le moteur et son frein tournent et <strong>chauffent</strong> (jusqu’à 70 °C environ, où le moteur s’arrête de lui-même) : ne les touchez pas pendant ni juste après la démo.</li>
+      <li>Ne modifiez pas le câblage. Le contrôleur de frein est branché sur le secteur : ne touchez jamais ses bornes. Éteignez les alimentations avant de débrancher quoi que ce soit, sauf le câble USB.</li>
+    </ul>
+  </div>
+
+  <h3>Ce qu’il vous faut</h3>
+  <ul class="need">
+    <li>Le banc de démo, son alimentation et son contrôleur de frein<span>câblés par l’équipe projet</span></li>
+    <li>Un PC sous Windows 10 ou 11<span>avec un port USB libre</span></li>
+    <li>Le câble USB de la carte moteur<span>branché sur son ST-LINK ; câble de données</span></li>
+    <li>Le dossier <span class="file" style="display:inline;color:var(--blue);font-size:10pt">demo</span><span>copié sur le PC, par exemple sur le Bureau</span></li>
+    <li>STM32CubeProgrammer<span>seulement pour l’étape 1, voir «&nbsp;Préparer le PC&nbsp;»</span></li>
+  </ul>
+
+</section>
+
+<!-- ============================== PRÉPARER LE PC ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">00</div><h2>Préparer le PC</h2><div class="when">Une seule fois par PC<br>environ 10 minutes</div></div>
+  <p class="intro">Pour programmer la carte moteur (étape 1), le PC a besoin du logiciel gratuit de ST,
+  STM32CubeProgrammer. Il installe aussi le pilote USB de la carte. Si vous ne faites que l’étape 2
+  sur un PC où la démo a déjà fonctionné, vous pouvez sauter cette page.</p>
+
+  <ol class="do">
+    <li><strong>Copiez le dossier <span class="file">demo</span> sur le PC</strong>, par exemple sur le Bureau.
+      <div class="sub">Depuis une clé USB ou un fichier .zip : s’il s’agit d’un .zip, faites un clic droit puis <span class="ui">Extraire tout…</span> avant de continuer.</div></li>
+    <li><strong>Téléchargez STM32CubeProgrammer</strong> depuis le site de ST :<br>
+      <span class="file">www.st.com/en/development-tools/stm32cubeprog.html</span>
+      <div class="sub">Bouton <span class="ui">Get Software</span>, version Windows. Le site demande un compte myST gratuit.</div></li>
+    <li><strong>Installez-le</strong> en gardant tous les choix proposés par défaut.
+      <div class="sub">Si Windows demande d’installer des pilotes (<em>drivers</em>) STMicroelectronics, acceptez : ce sont eux qui permettent au PC de reconnaître la carte.</div></li>
+  </ol>
+
+  <h3>Les fichiers à utiliser dans le dossier demo</h3>
+  <p>Seuls ces fichiers vous concernent. Les fichiers numérotés apparaissent en haut du dossier, dans l’ordre.</p>
+  <table class="files">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><span class="file">0 - Tutoriel.pdf</span></td><td>Ce guide (<span class="file">0 - Tutorial.pdf</span> : version anglaise).</td></tr>
+    <tr><td><span class="file">1 - Flash the motor board.bat</span></td><td>Étape 1, une seule fois.</td></tr>
+    <tr><td><span class="file">dist\ST_Virtual_Temperature_Sensor.exe</span></td><td>Étape 2, à chaque présentation.</td></tr>
+    <tr><td><span class="file">Simulation - rehearse without the bench.bat</span></td><td>Pour répéter votre présentation sans le banc (moteur simulé).</td></tr>
+  </table>
+  <p style="font-size:9.4pt;color:var(--muted)">Les autres fichiers et dossiers servent au programme : ne les déplacez pas et ne les renommez pas.</p>
+  <div class="note">
+    <span class="h">Déjà installé ?</span>
+    <p>Si STM32CubeIDE est installé sur le PC, STM32CubeProgrammer est déjà présent : le script de l’étape 1 le trouve tout seul.</p>
+  </div>
+
+  <div class="note">
+    <span class="h">Message «&nbsp;Windows a protégé votre ordinateur&nbsp;»</span>
+    <p>Au premier double-clic sur un fichier de la démo, Windows peut afficher cet avertissement, parce que le programme
+    n’est pas signé numériquement. Cliquez sur <span class="ui">Informations complémentaires</span>, puis sur
+    <span class="ui">Exécuter quand même</span>. Windows ne le redemandera plus pour ce fichier.</p>
+  </div>
+</section>
+
+<!-- ============================== ÉTAPE 1 ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">01</div><h2>Programmer la carte moteur</h2><div class="when">Une seule fois<br>environ 1 minute</div></div>
+  <p class="intro">Cette étape installe sur la carte moteur le programme de la démo, qui contient le modèle d’IA.
+  Refaites-la seulement si quelqu’un a utilisé la carte pour autre chose entre-temps : c’est le cas si la démo
+  reste sur «&nbsp;Waiting for data…&nbsp;» alors que tout est branché.</p>
+
+  <ol class="do">
+    <li><strong>Allumez l’alimentation du banc.</strong> Le moteur ne démarre pas tout seul : il attend le bouton de la démo.</li>
+    <li><strong>Branchez la carte moteur au PC</strong> avec son câble USB.
+      <div class="sub">Ce câble arrive sur le ST-LINK intégré à la carte B-G473E-ZEST1S. Débranchez du PC toute autre carte ST : par sécurité, le script refuse de toute façon de programmer une autre carte.</div></li>
+    <li><strong>Fermez la démo</strong> si elle est ouverte, ainsi que tout autre logiciel ST.</li>
+    <li><strong>Double-cliquez sur <span class="file">1 - Flash the motor board.bat</span></strong>. Une fenêtre noire s’ouvre et travaille seule.</li>
+    <li><strong>Attendez le message vert</strong>, puis fermez la fenêtre. La carte redémarre seule, moteur à l’arrêt.</li>
+  </ol>
+
+  <div class="console"><span class="cap">Ce que vous devez voir · en anglais si Windows est en anglais</span><span class="y">  Programmation : carte moteur (B-G473E-ZEST1S)</span>
+<span class="y">  ---------------------------------------------</span>
+<span class="g">  [OK] STM32CubeProgrammer trouvé.</span>
+       Recherche de la carte...
+<span class="g">  [OK] Carte moteur trouvée.</span>
+       Écriture en cours, ne débranchez rien (environ 10 à 30 secondes)...
+<span class="g">  [OK] Carte moteur programmée. Elle a redémarré, moteur à l'arrêt.</span>
+
+<span class="g">  Terminé. Vous pouvez fermer cette fenêtre.</span></div>
+
+  <h3>Si un message rouge apparaît</h3>
+  <table>
+    <tr><th>Message</th><th>Que faire</th></tr>
+    <tr><td>Carte moteur introuvable.</td><td>Vérifiez le câble USB et l’alimentation du banc, fermez la démo et les logiciels ST, puis appuyez sur <span class="ui">Entrée</span> pour réessayer.</td></tr>
+    <tr><td>Carte inconnue : ce n’est pas la carte moteur de la démo.</td><td>Une autre carte ST est branchée. Débranchez-la du PC, puis appuyez sur <span class="ui">Entrée</span>.</td></tr>
+    <tr><td>STM32CubeProgrammer n’est pas installé sur ce PC.</td><td>Suivez la page «&nbsp;Préparer le PC&nbsp;».</td></tr>
+    <tr><td>L’écriture a échoué.</td><td>Débranchez et rebranchez le câble USB, puis réessayez. Si l’échec se répète, contactez l’équipe projet en lui envoyant une photo de la fenêtre.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== ÉTAPE 2 ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">02</div><h2>Lancer la démo</h2><div class="when">À chaque présentation<br>environ 2 minutes</div></div>
+
+  <h3>Avant chaque démo</h3>
+  <ul class="check">
+    <li>L’alimentation du banc est allumée<span>elle alimente la carte moteur et le moteur</span></li>
+    <li>Le contrôleur de frein est allumé<span>il charge le moteur ; sans lui, le moteur chauffe à peine</span></li>
+    <li>La carte moteur est reliée au PC par son câble USB<span>le câble de son ST-LINK</span></li>
+    <li>Aucun autre logiciel n’utilise la carte<span>fermez STM32CubeIDE, les terminaux série et les autres interfaces du projet</span></li>
+  </ul>
+
+  <h3 style="margin-top:7mm">Démarrer</h3>
+  <ol class="do">
+    <li><strong>Ouvrez le dossier <span class="file">dist</span> du dossier demo, puis double-cliquez sur <span class="file">ST_Virtual_Temperature_Sensor.exe</span></strong>.
+      <div class="sub">Une image bleue s’affiche environ 3 secondes, puis l’animation ST de 8 secondes. Un clic ou n’importe quelle touche la passe.
+      Pour le retrouver plus vite : clic droit sur le fichier, <span class="ui">Envoyer vers</span>, <span class="ui">Bureau (créer un raccourci)</span>.</div></li>
+    <li><strong>Regardez en haut à droite de l’écran.</strong> La démo trouve la carte toute seule en quelques secondes :
+      <div class="sub">«&nbsp;Searching for the board…&nbsp;» : elle cherche. «&nbsp;Live · COM5&nbsp;» (le numéro peut changer) : tout est prêt, les deux températures s’affichent.</div></li>
+  </ol>
+
+  <figure>
+    <img style="max-width:125mm" src="images/dashboard_searching.jpg" alt="Écran de la démo en attente de la carte">
+    <figcaption><b>Carte pas encore trouvée.</b> En haut à droite, «&nbsp;Searching for the board…&nbsp;». Les températures restent vides et le bouton est grisé.
+    Si cela dure plus de 10 secondes, voir «&nbsp;En cas de problème&nbsp;», en fin de guide.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><div class="num">02</div><h2>Présenter la démo</h2><div class="when">Un seul bouton<br>ou la barre d’espace</div></div>
+
+  <ol class="do">
+    <li><strong>Cliquez sur <span class="ui">Start the motor</span></strong> (bouton jaune en bas à gauche).
+      <div class="sub">Le moteur démarre en quelques secondes, puis change tout seul de vitesse et de charge toutes les 2 à 5 secondes. Les deux courbes montent lentement : laissez tourner au moins 3 à 5 minutes.</div></li>
+  </ol>
+  <figure>
+    <img style="max-width:128mm" src="images/dashboard_running.jpg" alt="Démo, moteur en marche">
+    <figcaption><b>Moteur en marche.</b> La courbe blanche (mesure) et la jaune (IA) montent ensemble. La zone claire de part et d’autre de la courbe blanche représente ±1 °C autour de la mesure.</figcaption>
+  </figure>
+
+  <ol class="do" start="2" style="counter-reset: step 1">
+    <li><strong>Cliquez sur <span class="ui">Stop the motor</span></strong> (le même bouton, devenu blanc).
+      <div class="sub">Le moteur s’arrête, mais la mesure continue : on voit le moteur refroidir, et l’IA suit toujours. C’est souvent le moment le plus parlant.</div></li>
+  </ol>
+  <figure>
+    <img style="max-width:128mm" src="images/dashboard_cooling.jpg" alt="Démo, moteur en refroidissement">
+    <figcaption><b>Moteur arrêté, en refroidissement.</b> Le fond du graphique sépare les phases <i>Motor running</i> et <i>Cooling down</i>.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><h2>Lire l’écran</h2><div class="when">Pour répondre aux questions</div></div>
+
+  <table>
+    <tr><th>À l’écran</th><th>Ce que cela veut dire</th></tr>
+    <tr><td><span class="ui">Measured temperature</span> (blanc)</td><td>Température du moteur mesurée par le capteur infrarouge. C’est la référence, la «&nbsp;vraie&nbsp;» valeur.</td></tr>
+    <tr><td><span class="ui">AI estimate</span> (jaune)</td><td>Température calculée par l’IA sur le STM32, sans aucun capteur dans le moteur.</td></tr>
+    <tr><td><span class="ui">Difference</span></td><td>Écart entre les deux. Les petits traits et le mot à côté donnent le niveau (tableau ci-dessous), suivis de l’écart moyen depuis le lancement.</td></tr>
+    <tr><td><span class="ui">Motor running</span> / <span class="ui">Cooling down</span></td><td>Moteur en marche, ou arrêté en train de refroidir. La durée de la phase est affichée en bas.</td></tr>
+    <tr><td>Bandeau blanc en haut</td><td>Le moteur s’est arrêté de lui-même par sécurité (par exemple à 70 °C). Ce n’est pas une panne : laissez-le refroidir, puis relancez-le.</td></tr>
+  </table>
+
+  <h3>Les niveaux de précision</h3>
+  <table class="levels">
+    <tr><th>Niveau</th><th>Écart entre IA et mesure</th></tr>
+    <tr><td><span class="seg"><i class="on"></i><i></i><i></i><i></i></span>Excellent</td><td>moins de 1 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i class="on"></i><i></i><i></i></span>Good</td><td>de 1 °C à moins de 2 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i></i><i class="on"></i><i></i></span>Fair</td><td>de 2 °C à 3 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i></i><i></i><i class="on"></i></span>Poor</td><td>plus de 3 °C</td></tr>
+  </table>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><h2>Conseils de présentation</h2><div class="when">Pitch, raccourcis, fin de démo</div></div>
+  <h3 style="margin-top:0">Présenter en 30 secondes</h3>
+  <div class="pitch">
+    <p>«&nbsp;Ce moteur n’a aucun capteur de température. La carte qui le pilote connaît déjà son courant et sa vitesse :
+    un petit modèle d’intelligence artificielle, qui tourne directement sur le microcontrôleur STM32, en déduit sa
+    température en temps réel.&nbsp;»</p>
+    <p>«&nbsp;Ici, en blanc, une vraie mesure par infrarouge, juste pour vérifier. En jaune, l’estimation de l’IA.
+    Les deux courbes restent collées, quand le moteur chauffe comme quand il refroidit.&nbsp;»</p>
+    <p>«&nbsp;Résultat : un capteur en moins, donc moins de coût et de câblage, et le moteur reste surveillé.&nbsp;»</p>
+  </div>
+  <h3>Raccourcis clavier</h3>
+  <table>
+    <tr><td><span class="ui">Espace</span></td><td>Démarrer ou arrêter le moteur, comme le bouton. Pratique avec une télécommande de présentation.</td></tr>
+    <tr><td><span class="ui">Échap</span> / <span class="ui">F11</span></td><td>Quitter le plein écran / le remettre.</td></tr>
+    <tr><td><span class="ui">Ctrl + R</span></td><td>Effacer le graphique et repartir de zéro.</td></tr>
+    <tr><td><span class="ui">⚙</span> (en haut à droite)</td><td>Réglages : relancer l’animation, effacer le graphique, quitter la démo.</td></tr>
+  </table>
+
+  <h3>Répéter sans le banc</h3>
+  <div class="tip note">
+    <p>Double-cliquez sur <span class="file">Simulation - rehearse without the bench.bat</span> : la démo fonctionne avec un moteur simulé,
+    sans aucune carte. En haut à droite s’affiche «&nbsp;Simulation&nbsp;». Idéal pour préparer une présentation, mais ne le montrez pas comme une vraie mesure.</p>
+  </div>
+</section>
+
+<!-- ============================== DÉPANNAGE ============================== -->
+<section class="sheet section">
+  <div class="section-head"><h2>En cas de problème</h2><div class="when">Du plus fréquent au plus rare</div></div>
+
+  <table>
+    <tr><th>Ce que vous voyez</th><th>Que faire</th></tr>
+    <tr><td>«&nbsp;Searching for the board…&nbsp;» ne disparaît pas</td><td>
+      Vérifiez que le câble USB de la carte moteur est bien branché au PC. Essayez un autre port USB.
+      Fermez tout autre logiciel qui utilise la carte : un seul programme à la fois peut lui parler.
+      Sur un nouveau PC, installez STM32CubeProgrammer (page «&nbsp;Préparer le PC&nbsp;») : il apporte le pilote USB de la carte.</td></tr>
+    <tr><td>«&nbsp;Waiting for data…&nbsp;» : la carte est trouvée mais aucune température ne s’affiche</td><td>
+      1. Vérifiez que le capteur infrarouge au-dessus du moteur est bien branché : sans sa mesure, la carte n’envoie rien.<br>
+      2. Éteignez l’alimentation du banc, attendez 5 secondes, rallumez-la.<br>
+      3. Si cela ne suffit pas, refaites l’étape 1.</td></tr>
+    <tr><td>Le bouton <span class="ui">Start the motor</span> est grisé</td><td>La démo n’a pas encore de données : voir les deux lignes ci-dessus.</td></tr>
+    <tr><td>Le moteur ne tourne pas, 15 secondes après <span class="ui">Start the motor</span></td><td>Vérifiez que l’alimentation du banc est allumée. Arrêtez puis relancez le moteur avec le bouton.</td></tr>
+    <tr><td>Le moteur tourne mais chauffe à peine</td><td>Vérifiez que le contrôleur de frein est allumé : c’est lui qui fournit la charge.</td></tr>
+    <tr><td>Bandeau blanc «&nbsp;The motor is still too hot&nbsp;»</td><td>Le moteur refuse de redémarrer tant qu’il est trop chaud. Attendez quelques minutes : la courbe de refroidissement s’affiche pendant ce temps.</td></tr>
+    <tr><td>Le moteur s’arrête tout seul, bandeau blanc</td><td>Arrêt de sécurité (température limite, courant, vitesse). Laissez refroidir, puis relancez. Si l’arrêt se répète sans que le moteur soit chaud, contactez l’équipe projet.</td></tr>
+    <tr><td>L’écart reste au niveau <span class="ui">Poor</span></td><td>Vérifiez que le capteur ambiant est loin de toute source de chaleur (carte de puissance, frein). Juste après le lancement, laissez à la mesure quelques minutes pour se stabiliser.</td></tr>
+    <tr><td>La démo ne s’ouvre pas, ou «&nbsp;Windows a protégé votre ordinateur&nbsp;»</td><td><span class="ui">Informations complémentaires</span>, puis <span class="ui">Exécuter quand même</span>. Si rien ne s’ouvre, vérifiez que le dossier <span class="file">demo\dist</span> contient bien <span class="file">ST_Virtual_Temperature_Sensor.exe</span>.</td></tr>
+    <tr><td>Message rouge pendant l’étape 1</td><td>Lisez la ligne sous le message : elle dit quoi faire. Voir aussi la page de l’étape 1.</td></tr>
+  </table>
+
+  <p class="footer-note">Chaque présentation est enregistrée automatiquement dans le dossier <span class="file">demo\dist\sessions</span>
+  (un fichier par lancement). Ces fichiers permettent à l’équipe projet d’analyser une démo après coup : il n’y a rien à faire de votre côté.</p>
+</section>
+
+<!-- ============================== FIN DE DÉMO ET RANGEMENT ============================== -->
+<section class="sheet section">
+  <div class="section-head"><h2>Terminer et ranger la démo</h2><div class="when">Après chaque présentation<br>pour la longévité du banc</div></div>
+  <p class="intro">Le banc est un prototype unique. Quelques minutes de soin après chaque présentation le gardent en état pour les suivantes.</p>
+
+  <h3 style="margin-top:0">Terminer</h3>
+  <ol class="do">
+    <li><strong>Fermez la démo</strong> : <span class="ui">⚙</span> puis <span class="ui">Exit the demo</span>, ou <span class="ui">Échap</span> puis la croix de la fenêtre. Si le moteur tournait, la démo l’arrête d’abord.</li>
+    <li><strong>Éteignez le contrôleur de frein et l’alimentation du banc</strong>, puis débranchez le câble USB et les alimentations.</li>
+  </ol>
+
+  <h3>Ranger soigneusement le banc dans son emballage</h3>
+  <ul class="check">
+    <li>Laissez d’abord refroidir le moteur et le frein<span>environ 15 minutes : le moteur peut atteindre 70 °C</span></li>
+    <li>Laissez le banc câblé<span>ne débranchez ni les fils des capteurs, ni ceux du frein, ni ceux du moteur</span></li>
+    <li>Remettez le banc dans son emballage<span>mousses de protection en place, cartes et capteur infrarouge sans contact avec quoi que ce soit, rien de lourd posé dessus</span></li>
+    <li>Rangez tous les accessoires avec lui<span>alimentation, contrôleur de frein, câble USB de la carte moteur, enroulés sans les plier</span></li>
+    <li>Stockez-le dans un endroit sec, sans poussière, à température ambiante<span>jamais dans une voiture ni près d’un radiateur</span></li>
+  </ul>
+
+  <div class="warn">
+    <span class="h">Quelque chose d’abîmé ou de manquant ?</span>
+    <p>Prévenez l’équipe projet avant la prochaine présentation, avec une photo si possible : un fil desserré ou un câble usé se répare vite, une carte cassée beaucoup moins.</p>
+  </div>
+</section>
+
+</body>
+</html>

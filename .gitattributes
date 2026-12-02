@@ -1,0 +1,16 @@
+# Windows scripts need CRLF line endings, whatever the core.autocrlf
+# setting of the PC that clones the repository (cmd mishandles labels with LF).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.exe binary
+*.pdf binary
+*.a binary
+*.zip binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.mp4 binary

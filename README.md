@@ -3,23 +3,26 @@
 This repository contains the complete acquisition, data preparation, and
 on-device validation pipeline for a NanoEdge AI model that estimates a PMSM
 motor's internal temperature. The training target is `d6t_temp_c`; explanatory
-variables come from the DS18B20 sensor and motor control.
+variables come from the DS18B20 ambient temperature sensor and motor control.
+A full-screen demo for workshops and customer meetings (`demo/`) shows the
+measured and estimated temperatures side by side.
 
 The test bench uses a **B-G473E-ZEST1S** board, an **STDES-LVHP01** power
-board, an **Omron D6T** infrared sensor, a **DS18B20** sensor, and a
-**TB-200S** controller for variable powder-brake load. PC communication uses
-USART1 at 115200 baud.
+board, an **Omron D6T** infrared sensor, a **DS18B20** sensor for the room
+temperature, and a **TB-200S** controller for variable powder-brake load. PC
+communication uses USART1 at 115200 baud.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
 | `datalogging/` | Tkinter dashboard, motor profiles, and raw CSV logs |
-| `pretraitement/` | Physical quantities and EWMA feature generation for NanoEdge AI |
+| `pretraitement/` | Physical quantities and EWMA feature generation for NanoEdge AI: absolute (55 features), delta (50), and thermal (20) preprocessing |
 | `firmware_acquisition/tets_motor_dewalt/` | STM32CubeIDE/MCSDK firmware controlled by the dashboard |
-| `firmware_validation/` | Standalone firmware for 55-feature computation and NanoEdge AI inference |
-| `validation/` | PC interface comparing measured and predicted temperatures |
-| `tests/` | Checks and tools: `bench/` (board needed: wiring check, D6T calibration, NanoEdge serial check), `consistency/`, `unit/`, and `run_all.py` |
+| `firmware_validation/` | Standalone firmware for on-board feature computation (55, 50, or 20 model inputs) and NanoEdge AI inference |
+| `validation/` | PC interface comparing measured and predicted temperatures, session reports (`plot_validation_ia.py`, `outputs/`) |
+| `demo/` | Full-screen Virtual Temperature Sensor demo: stand-alone `.exe`, ready-to-flash `.hex`, presenter tutorial (EN/FR), poster |
+| `tests/` | Checks and tools: `bench/` (board needed: wiring check, D6T calibration, TB-200S calibration, NanoEdge serial check), `consistency/`, `firmware/` (C harnesses), `unit/`, and `run_all.py` |
 | `inventories/` | Dataset inventory scripts |
 | `docs/` | Detailed Sphinx documentation |
 | `dashboard_config.yaml` | Default dashboard paths |
@@ -37,7 +40,7 @@ Acquisition firmware --USART1--> Python dashboard --> Raw CSV files
                                                Python preprocessing
                                                          |
                                                          v
-                                                Target + 55 features
+                                             Target + 55/50/20 features
                                                          |
                                                          v
                                                  NanoEdge AI Studio
@@ -45,9 +48,10 @@ Acquisition firmware --USART1--> Python dashboard --> Raw CSV files
                                                          v
                                                Validation firmware
                                                          |
-                                  +----------------------+-------------------+
-                                  |                                          |
-                           Serial Emulator                        Validation interface
+                   +-------------------------------------+-------------------+
+                   |                         |                               |
+            Serial Emulator        Validation interface              Workshop demo
+                                   + session reports
 ```
 
 ## Prerequisites
@@ -57,6 +61,18 @@ Acquisition firmware --USART1--> Python dashboard --> Raw CSV files
 - STM32CubeProgrammer/ST-LINK to program the board;
 - NanoEdge AI Studio to train or replace the embedded library;
 - access to the B-G473E-ZEST1S serial port.
+
+Some CMSIS files of the firmware projects have long paths: with the Windows
+260-character limit, clone into a short folder (for example `C:\dev`) or
+enable long paths first:
+
+```powershell
+git config --global core.longpaths true
+git clone https://github.com/melvinf1team/pmsm-temperature-prediction-stm32.git
+```
+
+The demo `.exe` (`demo/dist`) and the ready-to-flash firmware
+(`demo/firmware`) are versioned: the demo runs from a clone without Python.
 
 Create the Python environment from the repository root:
 
@@ -217,8 +233,9 @@ stm32_time_ms;d6t_temp_c;ds18b20_temp_c;motor_ud_v;motor_uq_v;motor_speed_mech_r
 ```
 
 `load_setpoint_a` is the instantaneous command reported by the firmware, not
-an independently measured brake current. The logs stored in
-`datalogging/logs` contain only the first eight columns.
+an independently measured brake current. `ds18b20_temp_c` is the room
+temperature next to the bench: the delta and thermal models use it as their
+ambient reference.
 
 Configure paths in `dashboard_config.yaml`, with `--config`, or with these
 environment variables:
@@ -239,17 +256,39 @@ python .\datalogging\motor_datalog_gui_dashboard.py `
 
 ## NanoEdge AI preprocessing
 
-Run with the default configuration:
+The three scripts read the raw logs `datalogging/logs/daq_log_*.csv`, compute
+the same physical quantities and EWMAs as the validation firmware, and write
+one CSV per log in their output directory (under `pretraitement/`). The first
+column is the target, the other columns are the model inputs. They differ in
+the target and in the inputs they keep. Build the validation firmware with the
+matching `APP_NEAI_TARGET` (see
+[NanoEdge AI validation firmware](#nanoedge-ai-validation-firmware)):
+
+| Script | Target (first column) | Inputs | Output directory | `APP_NEAI_TARGET` |
+|---|---|---|---|---|
+| `preprocess_logs_ewma.py` (current library) | `d6t_temp_c` | 55 | `logs_processed_ewma` | `0U` (absolute) |
+| `preprocess_logs_delta.py` | `delta_t_c = d6t_temp_c - ds18b20_temp_c` | 50 | `logs_processed_delta` | `1U` (delta) |
+| `preprocess_logs_thermal.py` (recommended for new models) | `rise_t_c = d6t_temp_c - ambient_ref_c` | 20 | `logs_processed_thermal` | `2U` (thermal) |
+
+`d6t_temp_c` (the reference) and `load_setpoint_a` (the TB-200S command) are
+never inputs. Reference spans `[1320, 3360, 6360, 9480]` correspond to 2 Hz.
+The actual rate is derived from the median of positive `stm32_time_ms`
+differences, then the spans are rescaled. At 10 Hz, they become
+`[6600, 16800, 31800, 47400]` (time constants of about 5.5, 14, 26 and
+40 minutes). Rows whose target is not finite are dropped after the EWMAs are
+computed, as the board computes them on every sample.
+
+### Absolute preprocessing (55 inputs)
 
 ```powershell
 python .\pretraitement\preprocess_logs_ewma.py
 ```
 
-The script reads `datalogging/logs/daq_log_*.csv` and writes results to
-`pretraitement/logs_processed_ewma`. It:
+It:
 
 1. keeps `d6t_temp_c` as the first column and extrapolation target;
-2. uses six raw measurements as explanatory variables;
+2. uses six raw measurements as explanatory variables (`ds18b20_temp_c`
+   first);
 3. computes `u_s`, `i_s`, `S_el`, `speed_current`, and `speed_power`;
 4. adds four EWMAs to each of the eleven explanatory variables;
 5. produces **55 features** in addition to the target.
@@ -258,11 +297,6 @@ The TB-200S `load_setpoint_a` command is not a model input and is omitted by
 default. Like the timestamp, it can be kept in the output: it is then written
 unfiltered after the 55 features, and left empty for logs that do not contain
 it. Do not feed this extra column to the 55-input embedded model.
-
-Reference spans `[1320, 3360, 6360, 9480]` correspond to 2 Hz. The actual
-rate is derived from the median of positive `stm32_time_ms` differences, then
-the spans are rescaled. At 10 Hz, they become
-`[6600, 16800, 31800, 47400]`.
 
 By default, the output has no header, no timestamp, and no load command. Set
 `WRITE_HEADER`, `INCLUDE_TIME_MS`, or `INCLUDE_LOAD_SETPOINT` to `True` at the
@@ -281,10 +315,52 @@ opposite choice. `PMSM_PREPROCESS_INPUT_DIR`, `PMSM_PREPROCESS_OUTPUT_DIR`,
 and `PMSM_PREPROCESS_PATTERN` override the input directory, output directory,
 and filename pattern respectively.
 
+NanoEdge AI scales each input by a narrow quantile range, so this model
+extrapolates badly as soon as the room leaves the ambient range seen during
+training (5 November 2026 session: constant +3.5 °C error).
+
+### Delta preprocessing (50 inputs)
+
+```powershell
+python .\pretraitement\preprocess_logs_delta.py
+```
+
+- **Inputs (50):** the 55 inputs above without the five `ds18b20_temp_c`
+  columns. The order is written to `feature_order_delta.txt`.
+- **Target:** `d6t_temp_c - ds18b20_temp_c`. The firmware outputs
+  `ds18b20_temp_c + predicted rise`, so the prediction moves with every
+  change of the room temperature.
+
+### Thermal preprocessing (20 inputs, recommended)
+
+```powershell
+python .\pretraitement\preprocess_logs_thermal.py --evaluate
+```
+
+- **Inputs (20):** the four EWMAs, and only them, of five loss-related
+  signals: `motor_uq_v`, `motor_speed_mech_rpm`, `i_s`, `S_el` and
+  `i_s2 = i_s²` (copper losses). The order is written to
+  `feature_order_thermal.txt`.
+- **Left out:** `ds18b20_temp_c` (it is in the target), `motor_id_a` (Id
+  reference 0 A: its EWMAs are offset noise that the z-score turns into a
+  strong input), `motor_ud_v`, the redundant products and every
+  instantaneous value.
+- **Target:** the rise of the D6T above `ambient_ref_c`, the 26-minute EWMA
+  (span 31800) of `ds18b20_temp_c`. The DS18B20 follows the air within a
+  minute, the motor within tens of minutes: a lagged reference keeps the
+  prediction from jumping with the room. The firmware outputs
+  `ambient_ref_c + predicted rise`.
+
+It writes one row per second (`--output-period-s`) and, with `--evaluate`,
+prints the leave-one-log-out error of a Ridge model: the error to expect on a
+new session, unlike the NanoEdge AI score. On the six current logs (all
+recorded with the same `All variable` scenario), it is 1.76 °C; the logs to
+record to improve it are listed in `docs/source/pretraitement.rst`.
+
 > **Data quality:** preprocessing converts explanatory variables to numbers
 > and replaces their invalid or infinite values with `0.0`. Rows whose
-> `d6t_temp_c` target is not a finite number are dropped from the output after
-> the EWMAs are computed; their count is printed for each file.
+> target is not a finite number are dropped from the output after the EWMAs
+> are computed; their count is printed for each file.
 
 ## Acquisition firmware
 
@@ -303,8 +379,9 @@ The main application modules are:
   (`#FAULT_DIAG`, `#FAULT_TRACE`);
 - `app_foc_timing.c`: FOC duration and start delay, and interrupt-free windows
   between two FOC runs for the DS18B20;
-- `d6t_ir.c`: I2C reads from the D6T sensor (logged pixel
-  `D6TIR_SELECTED_PIXEL_INDEX`);
+- `d6t_ir.c`: software-I2C reads from the D6T sensor (logged pixel
+  `D6TIR_SELECTED_PIXEL_INDEX`); a failed frame is retried after 50 ms, and
+  the sensor is reported missing only after 3 s without a valid frame;
 - `ds18b20.c`: 1-Wire reads from the DS18B20 sensor.
 
 The protocol accepts:
@@ -485,8 +562,11 @@ Id is reduced if the measured Iq leaves insufficient total-current headroom.
 A fresh D6T reading is now required to start and keep the motor running.
 A selected-pixel temperature **strictly above 70 C** stops the motor,
 clears Id and pending starts, and restores the minimum TB-200S command.
-Missing readings or a last valid reading older than 1000 ms have the same
-effect. The UART reports `#FAULT,D6T_OVERTEMP` or `#FAULT,D6T_UNAVAILABLE`;
+Missing readings or a last valid reading older than 3000 ms have the same
+effect. The D6T is read every 250 ms and a failed frame (NACK, wrong PEC,
+clock stretching beyond 2 ms) is retried after 50 ms once the bus is clocked
+free, so a few corrupted frames never stop the motor. The UART reports
+`#FAULT,D6T_OVERTEMP` or `#FAULT,D6T_UNAVAILABLE`;
 a rejected profile returns `ERR,THERMAL_PROTECTION`. Recovery requires a
 fresh reading at or below 65 C and a new `START`, `PROFILE`, or B2 action.
 Cooling alone never restarts the motor. Logging can continue during cooling.
@@ -498,17 +578,39 @@ generated headers, `.ioc`, `.ioc.wb`, and `.wbdef` settings agree.
 
 ## NanoEdge AI validation firmware
 
-The `firmware_validation/STM32CubeIDE` project recomputes the same 55 features
-as the Python script on the board every 100 ms. Select the mode in
-`firmware_validation/Inc/app_config.h`:
+Import `firmware_validation/STM32CubeIDE` (project `firmware_validation`). It
+drives the motor like the acquisition firmware, recomputes the preprocessing
+on the board every 100 ms (the 55 features, then `i_s2` and its EWMAs) and,
+depending on its configuration, runs the NanoEdge AI model or streams the
+model inputs. Two settings of `firmware_validation/Inc/app_config.h` select
+what it does:
 
 ```c
-#define APP_NEAI_MODEL_ENABLED  1U
+#define APP_NEAI_MODEL_ENABLED  1U   /* 1: run the model, 0: stream the inputs */
+#define APP_NEAI_TARGET         0U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
 ```
 
-- `1U`: run the model and output
-  `d6t_temp_c;predicted_temp_c;load_setpoint_a` at 10 Hz;
-- `0U`: output the 55 values for the NanoEdge AI Studio Serial Emulator.
+`APP_NEAI_TARGET` follows the preprocessing the library in `AI_Model` was
+trained on:
+
+| Model trained on | `APP_NEAI_TARGET` | Inputs fed to the model | Temperature output |
+|---|---|---|---|
+| `preprocess_logs_ewma.py` (current library) | `0U` (`APP_NEAI_TARGET_ABSOLUTE`) | 55 | predicted temperature as is |
+| `preprocess_logs_delta.py` | `1U` (`APP_NEAI_TARGET_DELTA`) | 50 | `ds18b20_temp_c` + predicted rise |
+| `preprocess_logs_thermal.py` | `2U` (`APP_NEAI_TARGET_THERMAL`) | 20 | `ambient_ref_c` (26-min EWMA of the DS18B20) + predicted rise |
+
+The three targets take different input counts, so a mismatch stops the build
+(`_Static_assert` in `app_ai_model.c`). Check it before building with
+`python .\tests\consistency\validate_neai_export.py`, which fails with
+`check APP_NEAI_TARGET` when the library and the setting differ.
+
+| `APP_NEAI_MODEL_ENABLED` | USART1 line (10 Hz, 115200 baud) | Use |
+|---|---|---|
+| `1U` (default, demo) | `d6t_temp_c;predicted_temp_c;load_setpoint_a;ds18b20_temp_c;ambient_ref_c` | Validation interface, demo, `--mode model` check |
+| `0U` | The model inputs only: 55, 50 or 20 values, depending on `APP_NEAI_TARGET` | NanoEdge AI Studio Serial Emulator, `--mode emulator*` checks |
+
+After changing either setting: **Clean Project**, **Build Project**, then
+flash the board.
 
 While either stream is running, the validation firmware accepts four complete
 profiles through `PROFILE,<TOKEN>`:
@@ -524,19 +626,25 @@ Every profile forces 0.05 A before motor launch; fixed 0.20 A is applied only
 after MCSDK reaches `RUN`. The four profiles use the B2 ramp and current
 limits, and the physical B2 button always launches `VARIABLE_ALL`. `STOP`
 stops the motor and returns the load to 0.05 A. Accepted commands answer
-`ACK,PROFILE,<TOKEN>` or `ACK,STOP`.
+`ACK,PROFILE,<TOKEN>` or `ACK,STOP`. The USART1 FIFO is enabled, and a
+command line damaged on the link is answered `ERR,RX_DAMAGED`: the
+validation interface and the demo then send it again.
 
-The included export is a `1 x 55` Ridge regression for Cortex-M4 hard-float.
-Its ID is `6ae8b8a9c2695a65a3885adf`. Export metadata reports a score of
-`0.9632`, a main KPI of `0.9884`, 464 estimated bytes of RAM, and 672
-estimated bytes of Flash.
-
-To replace the model, replace `libneai.a`, `NanoEdgeAI.h`,
-`metadata.json`, and `artifacts/` together in `firmware_validation/AI_Model`.
-Keep 55 inputs and the extrapolation API, then run **Clean Project** followed
-by **Build Project** in STM32CubeIDE.
+> **Model.** The library in `firmware_validation/AI_Model` is a `1 x 55`
+> LSTMR regression of the absolute D6T temperature (NanoEdge AI Studio 5.2,
+> 5 November 2026, ID `6aec52b312301dde43125606`, score `0.9634`, main KPI
+> `0.9821`, 712 B of RAM and 4864 B of Flash estimated). On the 5 November
+> 2026 validation session it over-estimated the D6T by 3.5 °C on average:
+> retrain a thermal model. Run `preprocess_logs_thermal.py --evaluate`, train
+> a 20-axis regression in NanoEdge AI Studio, then replace `libneai.a`,
+> `NanoEdgeAI.h`, `metadata.json`, and `artifacts/` together, keep the
+> `feature_order*.txt` files, set `APP_NEAI_TARGET` to `2U`, run
+> `tests/consistency/validate_neai_export.py`, then **Clean Project** and
+> **Build Project**, and rebuild the demo `.hex`.
 
 ## Validation
+
+### Without a board
 
 Every check that needs no board, in one command (see
 [`tests/README.md`](tests/README.md)):
@@ -545,39 +653,91 @@ Every check that needs no board, in one command (see
 python .\tests\run_all.py
 ```
 
-It runs the five unit-test files of `tests/unit` and the three consistency
-checks of `tests/consistency` (NanoEdge export, motor limits, embedded/pandas
-parity) in about 10 s and prints one `PASS`/`FAIL` line per script. All eight
-pass.
+It runs the unit tests of `tests/unit` (including the firmware C harnesses
+of `tests/firmware`, skipped without the STM32CubeIDE GNU toolchain) and the
+consistency checks of `tests/consistency` (NanoEdge export against
+`APP_NEAI_TARGET`, motor limits, embedded/pandas parity for the 55 and the 20
+thermal features), and prints one `PASS`/`FAIL` line per script.
 
-Check the serial contract with a connected board:
+### With a board
 
-```powershell
-python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode model
-python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator
-```
+> **Flash `firmware_validation` first.** The commands below talk to the
+> validation firmware: the acquisition firmware stays silent until the
+> dashboard sends `LOG_START`. Both firmwares share the board: flashing one
+> replaces the other. Close the dashboard, the demo and any serial terminal
+> first: a COM port belongs to one application at a time.
 
-Temperature validation interface:
-
-```powershell
-python .\validation\test\temperature_validation_gui.py --port COM5
-python .\validation\test\temperature_validation_gui.py --demo
-```
+| Command | `APP_NEAI_MODEL_ENABLED` | `APP_NEAI_TARGET` | What it checks or shows |
+|---|---|---|---|
+| `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode model` | `1U` | the one of the library | 20 lines of 5 fields (3 with an older firmware), load setpoint 0.05–0.25 A |
+| `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator` | `0U` | `0U` | 55 inputs per line |
+| `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-delta` | `0U` | `1U` | 50 inputs per line |
+| `python .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-thermal` | `0U` | `2U` | 20 inputs per line |
+| `python .\validation\test\temperature_validation_gui.py --port COM5` | `1U` | the one of the library | Live D6T vs prediction, error, load; records the session CSV |
+| `python .\validation\test\temperature_validation_gui.py --demo` | no board | — | Simulated stream, to try the interface |
 
 The interface presents five profile cards: `Collect only`,
 `Stable profile`, `Variable load`, `Variable speed`, and `All variable`.
 Connecting never starts the motor. In `Collect only`, the GUI sends no motor
 command, so B2 can launch the standalone all-variable profile. For another
 selection, **Start this profile** sends `PROFILE,<TOKEN>`; **Stop motor**
-is enabled only for a profile launched by the GUI and sends `STOP`. A
-collection-only disconnect sends no command; when the GUI owns the active
-profile, disconnecting or closing attempts a safety `STOP`.
+is enabled only for a profile launched by the GUI and sends `STOP`. A command
+without answer, or answered `ERR,RX_DAMAGED`, is sent again (up to three
+attempts within 3 s). A collection-only disconnect sends no command; when the
+GUI owns the active profile, disconnecting or closing attempts a safety
+`STOP`.
 
 The header keeps serial, data, and motor states distinct. Five KPI cards show
 the D6T temperature, AI prediction, instantaneous error, running MAE, and the
 reported TB-200S setpoint with a read-only gauge. Three synchronized plots
-show temperature, absolute error, and load over the latest 90 seconds. The
-session CSV includes `load_setpoint_a`.
+show temperature, absolute error, and load over the latest 90 seconds.
+Details: [validation/README.md](validation/README.md).
+
+### Output: session CSV and reports
+
+Each connection of the validation interface writes
+`validation/validation_ia_YYYYMMDD_HHMMSS_microseconds.csv`, ending with
+`load_setpoint_a`, `ds18b20_temp_c` and `ambient_ref_c` (the demo writes
+`demo_session_*.csv` in the same format). `validation/plot_validation_ia.py`
+turns a session into a one-page report:
+
+```powershell
+# Latest session in validation/
+python .\validation\plot_validation_ia.py
+# Every session, or a given file (a demo session works too)
+python .\validation\plot_validation_ia.py --all
+python .\validation\plot_validation_ia.py .\validation\validation_ia_YYYYMMDD_HHMMSS_xxxxxx.csv
+# Rolling-MAE window in seconds, output folder
+python .\validation\plot_validation_ia.py --window 120 --out .\validation\outputs
+```
+
+For each session it creates `validation/outputs/<session>/` with
+`validation_ia_report.png`/`.pdf` (KPIs, measured vs predicted temperature,
+signed error, rolling and cumulative MAE, TB-200S command, parity plot, error
+distribution and classes, MAE per 5 °C band) and `metrics.json`. Grey bands
+mark the periods with a brake command above 0.075 A (motor running), and the
+fault reports saved next to the CSV appear as red dashed lines. The reports of
+the three versioned sessions are in `validation/outputs/`.
+
+## Workshop demo
+
+`demo/` holds a full-screen *Virtual Temperature Sensor* demo in the ST
+brand: measured temperature, AI estimate, their difference and a live chart,
+with a single **Start the motor** / **Stop the motor** button
+(`PROFILE,VARIABLE_ALL` / `STOP`). It is meant for non-technical presenters:
+
+1. `demo\1 - Flash the motor board.bat` flashes the ready-made
+   `demo/firmware/firmware_validation_motor_board.hex` (validation firmware,
+   model enabled) through the ST-LINK of the B-G473E-ZEST1S, after checking
+   the device ID;
+2. `demo\dist\ST_Virtual_Temperature_Sensor.exe` runs the demo without
+   Python; it finds the board by itself and records each session.
+
+`demo\Simulation - rehearse without the bench.bat` runs it with a simulated
+motor. The presenter tutorial is `demo/0 - Tutorial.pdf` (English) and
+`demo/0 - Tutoriel.pdf` (French). `demo/tools/build_firmware.ps1` rebuilds the
+`.hex` with the STM32CubeIDE headless builder and `demo/build_exe.bat` the
+`.exe`: see [demo/README.md](demo/README.md).
 
 ## Documentation
 
@@ -595,9 +755,17 @@ AI validation, and the Python API. Open points are listed in
 ## Known limitations
 
 - No continuous integration pipeline is provided.
-- Firmware builds rely on STM32CubeIDE; there is no versioned command-line
-  build.
-- The serial test requires a programmed board and an available COM port.
+- Firmware builds rely on STM32CubeIDE; only the validation firmware has a
+  scripted headless build (`demo/tools/build_firmware.ps1`).
+- The serial tests and the demo on a real board require a programmed board
+  and an available COM port.
 - The TB-200S command chain and the 4500 rpm / 30 A limits are not qualified
   on the physical test bench.
-- No versioned script computes model metrics on independent validation data.
+- The embedded absolute model drifts with the room temperature (+3.5 °C on
+  5 November 2026); the thermal model is ready in the firmware and the
+  preprocessing but has not been trained for this bench yet. The six current
+  logs all follow the same scenario (leave-one-log-out error 1.76 °C).
+- The D6T retry, the USART1 FIFO and the five-field line build and pass the
+  host tests but have not run on the board yet.
+- `ds18b20_temp_c` is only as good as the DS18B20 placement: keep it away
+  from the power stage and the brake.

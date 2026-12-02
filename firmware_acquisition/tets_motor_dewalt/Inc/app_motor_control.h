@@ -28,10 +28,13 @@
 #define APP_ID_SPEED_TOLERANCE_RATIO          0.05f
 #define APP_ID_MIN_SPEED_TOLERANCE_RPM        50.0f
 
-/* D6T motor protection; restart needs a fresh reading and an explicit start. */
+/* D6T motor protection; restart needs a fresh reading and an explicit start.
+ * The D6T is read every 250 ms and a failed frame is retried after 50 ms:
+ * the motor stops after ~3 s without any valid frame. The motor thermal time
+ * constant (minutes) makes this delay harmless. */
 #define APP_MOTOR_OVERTEMP_C                  70.0f
 #define APP_MOTOR_RESTART_TEMP_C              65.0f
-#define APP_MOTOR_D6T_MAX_AGE_MS               1000U
+#define APP_MOTOR_D6T_MAX_AGE_MS               3000U
 
 /* TB-200S en mode 0-10 V / 0-3 A. Le DAC 0-3,3 V couvre largement la
  * plage de charge volontairement limitée à 0,05-0,25 A. */

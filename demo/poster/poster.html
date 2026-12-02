@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Temperature Sensor · demo poster (A5)</title>
+<style>
+@font-face { font-family: "ST Core"; font-weight: 300; src: url("../resources/fonts/STCore-Light.ttf"); }
+@font-face { font-family: "ST Core"; font-weight: 400; src: url("../resources/fonts/STCore-Regular.ttf"); }
+@font-face { font-family: "ST Core"; font-weight: 500; src: url("../resources/fonts/STCore-Medium.ttf"); }
+@font-face { font-family: "ST Core"; font-weight: 600; src: url("../resources/fonts/STCore-SemiBold.ttf"); }
+
+:root {
+  --blue: #001E91;      /* Quantum Blue */
+  --amber: #FAD200;     /* Amber Flux: highlights and call to action only */
+  --ink: #0B1640;
+  --muted: #4D5A7A;
+  --rule: #D5DBE6;
+  --soft: #C9D2F0;      /* light text on blue */
+}
+@page { size: 148mm 210mm; margin: 0; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); font: 400 9pt/1.4 "ST Core", "Segoe UI", Arial, sans-serif; }
+@media screen {
+  body { background: #E7EBF1; padding: 10mm 0; }
+  .poster { margin: 0 auto; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
+}
+.poster { width: 148mm; height: 210mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+
+/* ---------- Hero (Quantum Blue) ---------- */
+.hero { flex: 1; background: var(--blue); color: #fff; padding: 9mm 12mm 12mm; display: flex; flex-direction: column; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top img { height: 19mm; display: block; margin-left: -4.4mm; }
+
+h1 { font-weight: 300; font-size: 48pt; line-height: 1; margin: auto 0 7mm; letter-spacing: -.01em; }
+.bar { width: 22mm; height: 1.6mm; background: var(--amber); margin-bottom: 7mm; }
+.lead { font-size: 15.5pt; font-weight: 300; line-height: 1.36; margin: 0; color: #E8ECFA; }
+.lead b { font-weight: 500; color: #fff; }
+
+
+/* ---------- Benefits (Photon White) ---------- */
+.body { padding: 10mm 12mm 11mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; align-content: start; }
+.b svg { width: 12mm; height: 12mm; display: block; margin-bottom: 3.5mm; }
+.b .t { font-size: 12.4pt; white-space: nowrap; font-weight: 500; color: var(--blue); line-height: 1.15; margin-bottom: 1.6mm; }
+.b .d { font-size: 9.4pt; color: var(--muted); line-height: 1.38; }
+
+/* ---------- Footer (Quantum Blue) ---------- */
+.foot { background: var(--blue); color: #fff; padding: 6mm 12mm 6.5mm; display: flex; align-items: center; justify-content: space-between; gap: 6mm; }
+.cta { display: flex; align-items: center; gap: 4mm; }
+.btn { background: var(--amber); color: var(--blue); font-weight: 500; font-size: 10pt; padding: 2.6mm 4.4mm; border-radius: 1mm; white-space: nowrap; display: inline-flex; align-items: center; gap: 2.2mm; }
+.btn::before { content: ""; border-left: 2.3mm solid var(--blue); border-top: 1.4mm solid transparent; border-bottom: 1.4mm solid transparent; }
+.cta p { margin: 0; font-size: 9pt; line-height: 1.35; color: var(--soft); }
+.cta p b { color: #fff; font-weight: 500; display: block; font-size: 10pt; }
+.foot img { height: 4mm; display: block; }
+</style>
+</head>
+<body>
+<div class="poster">
+
+  <section class="hero">
+    <div class="top">
+      <img src="../assets/logo/st_wordmark_horizontal_white.png" alt="STMicroelectronics">
+    </div>
+
+    <h1>Virtual<br>Temperature<br>Sensor</h1>
+    <div class="bar"></div>
+    <p class="lead">This motor has <b>no temperature sensor</b>.<br>
+      <b>Edge AI on STM32</b> estimates it in real time.</p>
+  </section>
+
+  <section class="body">
+    <div class="b">
+      <svg viewBox="0 0 40 40" fill="none" stroke="#001E91" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M17 6a4 4 0 0 1 8 0v17a7 7 0 1 1-8 0z"/><circle cx="21" cy="29" r="2.6" fill="#001E91"/>
+        <line x1="5" y1="5" x2="35" y2="35" stroke="#FAD200" stroke-width="3"/>
+      </svg>
+      <div class="t">No sensor needed</div>
+      <div class="d">One part less: lower cost and less wiring.</div>
+    </div>
+    <div class="b">
+      <svg viewBox="0 0 40 40" fill="none" stroke="#001E91" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="10" y="10" width="20" height="20" rx="2.5"/><rect x="15.5" y="15.5" width="9" height="9" rx="1" fill="#FAD200" stroke="#FAD200"/>
+        <path d="M15 4v6M20 4v6M25 4v6M15 30v6M20 30v6M25 30v6M4 15h6M4 20h6M4 25h6M30 15h6M30 20h6M30 25h6"/>
+      </svg>
+      <div class="t">Edge AI on STM32</div>
+      <div class="d">Runs on the motor’s own chip. No cloud.</div>
+    </div>
+    <div class="b">
+      <svg viewBox="0 0 40 40" fill="none" stroke="#001E91" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 4l13 5v10c0 8.5-5.6 14.5-13 17-7.4-2.5-13-8.5-13-17V9z"/><path d="M14 20l4.5 4.5L27 15" stroke="#FAD200" stroke-width="3"/>
+      </svg>
+      <div class="t">Motor protected</div>
+      <div class="d">Overheating is spotted before it causes damage.</div>
+    </div>
+  </section>
+
+  <section class="foot">
+    <div class="cta">
+      <span class="btn">Start the motor</span>
+      <p><b>Try it!</b>Watch the two curves stay together.</p>
+    </div>
+    <img src="../resources/payoff_white.png" alt="Let’s make it happen.">
+  </section>
+</div>
+
+</body>
+</html>

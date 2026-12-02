@@ -1,23 +1,31 @@
 # NanoEdge AI Validation Firmware
 
 This standalone STM32CubeIDE project reuses motor and sensor acquisition,
-computes the same EWMA preprocessing as
-`pretraitement/preprocess_logs_ewma.py` at 10 Hz, then outputs either the
-55 features or the NanoEdge AI temperature prediction.
+computes the same EWMA preprocessing as the scripts of `pretraitement/` at
+10 Hz, then outputs either the model inputs or the NanoEdge AI temperature
+prediction.
 
-Select the mode at compile time in `Inc/app_config.h`:
+Two settings of `Inc/app_config.h` are chosen at compile time:
 
 ```c
-#define APP_NEAI_MODEL_ENABLED  1U
+#define APP_NEAI_MODEL_ENABLED  1U   /* 1: run the model, 0: Serial Emulator */
+#define APP_NEAI_TARGET         0U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
 ```
 
-- `1U`: run the embedded model and output
-  `D6T temperature;prediction;TB-200S load setpoint`;
-- `0U`: skip the model and output 55 features for the Serial Emulator.
+- `APP_NEAI_MODEL_ENABLED = 1U`: run the embedded model and output
+  `D6T temperature;prediction;TB-200S load setpoint;DS18B20 temperature;ambient reference`;
+- `APP_NEAI_MODEL_ENABLED = 0U`: skip the model and output its inputs (55,
+  50, or 20 features) for the Serial Emulator.
+- `APP_NEAI_TARGET` must match the preprocessing the library in `AI_Model`
+  was trained on: `0U` for `preprocess_logs_ewma.py` (current library), `1U`
+  for `preprocess_logs_delta.py`, `2U` for `preprocess_logs_thermal.py`. A
+  mismatch stops the build (`_Static_assert` in `app_ai_model.c`).
 
 The stream starts automatically at boot. It contains no header, `DATA`
 prefix during normal acquisition. Fault events use `#FAULT,<reason>` lines;
-serial commands still return ACK/ERR lines. USART1 uses 115200 baud, 8N1.
+serial commands still return ACK/ERR lines. USART1 uses 115200 baud, 8N1,
+with its 8-byte FIFO enabled; a command line damaged on the link is answered
+`ERR,RX_DAMAGED`.
 
 ## Organization
 
@@ -25,15 +33,17 @@ Validation-specific components are mainly in:
 
 | Path | Purpose |
 |---|---|
-| `STM32CubeIDE/Application/User/preprocess_ewma.c` | Computation of the 55 features |
-| `STM32CubeIDE/Application/User/app_ai_model.c` | NanoEdge AI checks and calls |
-| `STM32CubeIDE/Application/User/app_datalog.c` | Acquisition, timing, and USART1 output |
+| `STM32CubeIDE/Application/User/preprocess_ewma.c` | Computation of the 60-value vector (55 features, then `i_s2` and its EWMAs) |
+| `STM32CubeIDE/Application/User/app_ai_model.c` | Input selection by target, NanoEdge AI checks and calls |
+| `STM32CubeIDE/Application/User/app_datalog.c` | Acquisition, timing, USART1 output and command reception |
 | `STM32CubeIDE/Application/User/app_motor_control.c` | Motor state machine and TB-200S DAC/load scheduler |
 | `STM32CubeIDE/Application/User/app_fault_diag.c` | TIM8 break sources and phase-current trace after a stop |
 | `STM32CubeIDE/Application/User/app_foc_timing.c` | FOC duration/delay and DS18B20 windows between FOC runs |
-| `Inc/app_config.h` | Model/Emulator mode selection |
-| `Inc/preprocess_ewma.h` | Preprocessing period and dimensions |
-| `AI_Model/feature_order.txt` | Required order of 55 axes |
+| `STM32CubeIDE/Application/User/d6t_ir.c` | D6T software I2C, retry after a failed frame |
+| `Inc/app_config.h` | Model/Emulator mode and model target selection |
+| `Inc/preprocess_ewma.h` | Preprocessing period, signal order and dimensions |
+| `AI_Model/feature_order.txt` | Order of the 55-feature contract |
+| `AI_Model/feature_order_delta.txt`, `feature_order_thermal.txt` | Inputs of a delta (50) or thermal (20) model |
 | `AI_Model/` | Model library, header, metadata, and artifacts |
 
 Off-target checks are in `../tests/consistency`; the serial contract test and
@@ -72,7 +82,9 @@ in `Inc/app_motor_control.h`; zero disables heating. Stops, faults and new
 runtime configurations reset Id. Current ceilings still apply.
 
 The motor stops if the selected D6T pixel exceeds 70 C or its last valid
-reading is unavailable/older than 1000 ms. Startup is blocked in those cases.
+reading is unavailable/older than 3000 ms. The D6T is read every 250 ms and a
+failed frame is retried after 50 ms, so only about 3 s without any valid
+frame stops the motor. Startup is blocked in those cases.
 After a thermal/sensor fault, restart requires a fresh reading at or below
 65 C and a new command/button press. Faults report `#FAULT,D6T_OVERTEMP`
 or `#FAULT,D6T_UNAVAILABLE`; a blocked profile returns
@@ -145,20 +157,22 @@ stops the motor, disables B2, and puts motor control into a fault state.
 
 | Property | Value |
 |---|---|
-| Algorithm | Ridge regression |
+| Algorithm | LSTMR regression |
 | NanoEdge AI Studio | 5.2.0 |
-| Library ID | `6ae8b8a9c2695a65a3885adf` |
-| Target | STM32G4, Cortex-M4, hard-float |
-| Input | 1 sample with 55 axes |
-| Preprocessing | absolute value, robust normalization, interleaving |
-| NanoEdge score | `0.9632` |
-| Main metadata KPI | `0.9884` |
-| Estimated RAM | 464 bytes |
-| Estimated Flash | 672 bytes |
-| Export build date | November 2, 2026 |
+| Library ID | `6aec52b312301dde43125606` |
+| Target | B-G473E-ZEST1S (STM32G4, Cortex-M4, hard-float) |
+| Input | 1 sample with 55 axes (`APP_NEAI_TARGET_ABSOLUTE`) |
+| Preprocessing | z-score normalization |
+| NanoEdge score | `0.9634` |
+| Main metadata KPI | `0.9821` |
+| Estimated RAM | 712 bytes |
+| Estimated Flash | 4864 bytes |
+| Export build date | November 5, 2026 |
 
 These figures come from the NanoEdge export; they are not an independent
-measurement on separate validation data.
+measurement on separate validation data. The 5 November 2026 validation
+session shows a mean error of 3.5 °C (constant over-estimation): see
+`docs/source/validation_ia.rst` and `validation/outputs/`.
 
 The model directory contains:
 
@@ -168,29 +182,36 @@ AI_Model/
 |-- NanoEdgeAI.h
 |-- metadata.json
 |-- feature_order.txt
+|-- feature_order_delta.txt
+|-- feature_order_thermal.txt
 `-- artifacts/
-    |-- ridge_model_params.json
-    |-- ridge_preprocessing_config.json
-    `-- ridge_preprocessing_params.json
+    |-- lstmr_model_params.json
+    |-- lstmr_preprocessing_config.json
+    `-- lstmr_preprocessing_params.json
 ```
 
 ## Model-enabled mode
 
 With `APP_NEAI_MODEL_ENABLED == 1U`, `app_ai_model.c` checks library identity
-and dimensions, initializes extrapolation, copies the 55-`float` vector,
-then calls `neai_extrapolation()`.
+and dimensions, initializes extrapolation, copies the inputs of the selected
+target out of the preprocessing vector (`AppAiModel_SelectInputs`), then calls
+`neai_extrapolation()`. The delta and thermal targets add their predicted rise
+to `ds18b20_temp_c` or to its 26-minute EWMA (`ambient_ref_c`), and send no
+line without a valid DS18B20 reading.
 
-Each valid UART line contains the two temperatures in degrees Celsius and the
-instantaneous commanded TB-200S current in amperes:
+Each valid UART line contains the two temperatures in degrees Celsius, the
+instantaneous commanded TB-200S current in amperes, the DS18B20 temperature
+and the ambient reference (EWMA of the DS18B20, span 31800), the last two for
+analysis only:
 
 ```text
-<d6t_temp_c>;<predicted_temp_c>;<load_setpoint_a>
+<d6t_temp_c>;<predicted_temp_c>;<load_setpoint_a>;<ds18b20_temp_c>;<ambient_ref_c>
 ```
 
 Example:
 
 ```text
-31.400000;30.872314;0.125000
+31.400000;30.872314;0.125000;23.125000;22.981340
 ```
 
 No line is emitted until the D6T provides a valid reading, or if NanoEdge
@@ -209,7 +230,11 @@ attempts a safety `STOP` before disconnecting or closing.
 
 The dashboard presents separate serial, data, and motor indicators, five KPI
 cards, a read-only TB-200S load gauge, and synchronized temperature, error, and
-load plots. It records `load_setpoint_a` in its validation CSV.
+load plots. It records `load_setpoint_a`, `ds18b20_temp_c` and
+`ambient_ref_c` in its validation CSV, and `validation/plot_validation_ia.py`
+turns that CSV into a report. The full-screen workshop demo of `demo/` uses
+the same stream; `demo/tools/build_firmware.ps1` rebuilds its ready-to-flash
+`.hex` from this project.
 
 Check the contract with a connected board:
 
@@ -229,8 +254,9 @@ Set:
 ```
 
 Then perform a clean build, rebuild, and reflash. The library is not called,
-and every line contains exactly 55 finite numbers separated by `;`, with no
-D6T target, timestamp, header, or prefix.
+and every line contains exactly the inputs of the selected target (55, 50, or
+20 finite numbers separated by `;`), with no D6T target, timestamp, header,
+or prefix.
 
 ```text
 27.180000;27.180000;...;31385.884088
@@ -241,9 +267,13 @@ port and 115200 baud. No `START` command is needed.
 
 ```powershell
 .\.venv\Scripts\python.exe .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator
+.\.venv\Scripts\python.exe .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-delta
+.\.venv\Scripts\python.exe .\tests\bench\check_nanoedge_serial.py --port COM5 --mode emulator-thermal
 ```
 
-## Contract for the 55 features
+Use the mode that matches `APP_NEAI_TARGET` (`0U`, `1U`, `2U`).
+
+## Preprocessing vector
 
 The period is fixed at 100 ms. Spans adjusted for 10 Hz are:
 
@@ -251,7 +281,7 @@ The period is fixed at 100 ms. Spans adjusted for 10 Hz are:
 6600, 16800, 31800, 47400
 ```
 
-The eleven signals are ordered as follows:
+The twelve signals are ordered as follows:
 
 1. `ds18b20_temp_c`
 2. `motor_ud_v`
@@ -264,20 +294,25 @@ The eleven signals are ordered as follows:
 9. `S_el = 1.5 * u_s * i_s`
 10. `speed_current = motor_speed_mech_rpm * i_s`
 11. `speed_power = motor_speed_mech_rpm * S_el`
+12. `i_s2 = i_s * i_s` (copper-loss proxy, thermal model only)
 
 For each signal, the vector contains the instantaneous value and its four
-EWMAs, or `11 x 5 = 55` values. The recurrence reproduces
+EWMAs, or `12 x 5 = 60` values; the first 55 are the 55-feature contract of
+`preprocess_logs_ewma.py`. The delta model takes the 50 values after the
+DS18B20 block, and the thermal model the four EWMAs of `motor_uq_v`,
+`motor_speed_mech_rpm`, `i_s`, `S_el`, and `i_s2` (20 values, in the order of
+`feature_order_thermal.txt`). The recurrence reproduces
 `pandas.Series.ewm(span=..., adjust=False)`. Signals are computed in float32;
 the EWMA states are kept in double precision, because with spans up to 47400
 the float32 increment `alpha * (x - mean)` falls below the resolution of large
 signals such as `speed_power`. Outputs are converted to float32. Nonfinite
 feature values are replaced by zero in both implementations.
 
-The 44 EWMA states are saved after each sample in two alternating snapshots
-in SRAM section `.noinit`. A signature, version, sequence number, and CRC32
-allow restoration of the latest complete state after a CPU/NRST reset while
-the board remains powered. Power loss or an invalid snapshot resets the
-state without writing to Flash.
+The 48 EWMA states are saved after each sample in two alternating snapshots
+in SRAM section `.noinit`. A signature, version (3 since `i_s2`), sequence
+number, and CRC32 allow restoration of the latest complete state after a
+CPU/NRST reset while the board remains powered. Power loss or an invalid or
+older snapshot resets the state without writing to Flash.
 
 ## Replacing the NanoEdge model
 
@@ -290,19 +325,22 @@ items together in `AI_Model`:
 4. the contents of `artifacts/`.
 
 Empty `artifacts/` first to avoid mixing parameters from two models. Keep
-`feature_order.txt`, which defines the order imposed by the firmware.
+`feature_order.txt` and the order files of the other targets.
 
 A replacement export must satisfy:
 
 - an STM32G4 Cortex-M4 target compatible with the board;
 - hard-float ABI and VFPv4-D16;
 - `NEAI_INPUT_SIGNAL_LENGTH == 1`;
-- `NEAI_INPUT_AXIS_NUMBER == 55`;
+- `NEAI_INPUT_AXIS_NUMBER` equal to 55, 50, or 20, with `APP_NEAI_TARGET`
+  set accordingly;
 - `neai_extrapolation_init` and `neai_extrapolation` symbols without a
   multi-library suffix.
 
-Assertions in `app_ai_model.c` fail the build if dimensions change. An export
-with suffixed symbols requires an explicit change to this module.
+Assertions in `app_ai_model.c` fail the build if the dimensions do not match
+`APP_NEAI_TARGET`. An export with suffixed symbols requires an explicit
+change to this module. Rebuild the demo `.hex` afterwards
+(`demo/tools/build_firmware.ps1`).
 
 ## Build
 
@@ -330,8 +368,9 @@ Check the export structure:
 .\.venv\Scripts\python.exe .\tests\consistency\validate_neai_export.py
 ```
 
-It checks the library ID, dimensions, ABI, symbols, feature order, and Ridge
-artifacts.
+It checks the library ID, the dimensions against `APP_NEAI_TARGET`, the ABI,
+the symbols, the feature order of the selected target, and the Ridge
+artifacts when the export is a Ridge.
 
 Check limits in the dashboard, both firmware projects, and Workbench/CubeMX
 files:
@@ -353,9 +392,12 @@ Compare the simulated embedded preprocessing with pandas:
 .\.venv\Scripts\python.exe .\tests\consistency\validate_preprocess_parity.py
 ```
 
-The check passes on all eight logs of `datalogging/logs` with a maximum scaled
-relative error of about `3.3e-7`, against a `1e-6` limit.
+The check passes on all logs of `datalogging/logs` (55 features, then the 20
+thermal features and the ambient reference) against a `1e-6` scaled relative
+error limit. It also checks that the signal enum of `preprocess_ewma.h` and
+the thermal input table of `app_ai_model.c` follow the Python scripts.
 
-Debug and Release configurations build with STM32CubeIDE 2.1.1. The serial
+The Debug configuration builds with STM32CubeIDE 2.1.1 with the model
+enabled and in Serial Emulator mode for the three targets. The serial
 check, TB-200S voltage/current calibration, and qualification at 4500 rpm/30 A
 require a board on a secured test bench.

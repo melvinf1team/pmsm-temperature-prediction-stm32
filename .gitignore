@@ -40,3 +40,16 @@ Thumbs.db
 # Others
 *.docx
 Essai_pelm5643.pdf
+# Inventory workbooks, rebuilt by inventories/generate_*_inventories.py
+inventories/*.xlsx
+# TB-200S calibration reports, written by tests/bench/calibrate_tb200s.py
+tests/bench/calibration_reports/
+# Demo session recordings and PyInstaller work folder
+demo/sessions/
+demo/build/
+# The built demo .exe is versioned so that a clone runs the demo without
+# Python; its session recordings are not.
+demo/dist/*
+!demo/dist/ST_Virtual_Temperature_Sensor.exe
+# Ready-to-flash firmware of the demo tutorial (rebuilt by demo/tools/build_firmware.ps1)
+!demo/firmware/*.hex

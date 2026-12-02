@@ -51,6 +51,41 @@ EWMA preprocessing
    :undoc-members:
    :show-inheritance:
 
+Rise preprocessing
+------------------
+
+.. automodule:: preprocess_logs_delta
+   :no-index:
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Thermal preprocessing
+---------------------
+
+.. automodule:: preprocess_logs_thermal
+   :no-index:
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Validation report
+-----------------
+
+.. automodule:: plot_validation_ia
+   :no-index:
+   :members:
+   :undoc-members:
+
+Demo logic
+----------
+
+.. automodule:: sensor_core
+   :no-index:
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Temperature validation interface
 --------------------------------
 

@@ -3623,10 +3623,13 @@ class MotorDatalogGui(tk.Tk):
             return
         if self.serial_obj is None:
             return
+        # board_motor_running mirrors only what the board reported. motor_running
+        # is also set optimistically by START MOTOR before the board answers:
+        # copying it here on unrelated lines (#LOG_ARMED, #INFO,D6T_...) made the
+        # pending start fail with "Motor already active" and left START disabled.
         if line.startswith("#CONTROL,"):
             fields = dict(item.split("=", 1) for item in line.split(",")[1:] if "=" in item)
             self.motor_running = fields.get("motor") == "1"
-            self.board_motor_running = self.motor_running
             self.motor_start_confirmed = self.motor_running
         elif line.startswith("#PROFILE,START,"):
             token = line.split(",")[2]
@@ -3654,6 +3657,8 @@ class MotorDatalogGui(tk.Tk):
         elif line.startswith("#CUSTOM,READY") and not self.motor_fault_message:
             self.motor_running = self.motor_start_confirmed = True
             self.show_running_status()
+        else:
+            return
         self.board_motor_running = self.motor_running
         self.update_controls_state()
 

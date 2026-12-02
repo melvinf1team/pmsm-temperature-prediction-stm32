@@ -18,8 +18,11 @@ Recommended reading
 * :doc:`bom` for test bench component references, prices, and supplier links;
 * :doc:`cablage` before applying power;
 * :doc:`utilisation` and :doc:`datalogging` to acquire raw CSV files;
-* :doc:`pretraitement` to produce the 55 features expected by the model;
-* :doc:`validation_ia` to check feature parity, the model, and the serial stream.
+* :doc:`pretraitement` to produce the training files (55-feature absolute,
+  50-feature delta, or 20-feature thermal model);
+* :doc:`validation_ia` to check feature parity, the model, and the serial stream,
+  and to build the validation reports;
+* `demo/README.md` for the full-screen workshop demo and its tutorial.
 
 .. warning::
 
@@ -36,8 +39,12 @@ The repository contains two separate firmware projects:
 * `firmware_acquisition/tets_motor_dewalt` for control from the dashboard;
 * `firmware_validation` for on-device feature computation and inference.
 
-The versioned NanoEdge AI export is a 55-input Ridge regression model with ID
-`6ae8b8a9c2695a65a3885adf`. The validation firmware runs at 10 Hz.
+The versioned NanoEdge AI export is a 55-input LSTMR regression model of the
+absolute D6T temperature, with ID `6aec52b312301dde43125606`
+(`APP_NEAI_TARGET = 0U`). The validation firmware runs at 10 Hz and also
+supports the 50-input delta and 20-input thermal models of
+:doc:`pretraitement`. A full-screen demo for workshops, with a ready-to-flash
+`.hex` and a stand-alone `.exe`, is in `demo/`.
 
 .. toctree::
    :maxdepth: 2

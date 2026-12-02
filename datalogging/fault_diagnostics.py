@@ -23,7 +23,10 @@ MOTOR_FAULT_DESCRIPTIONS = {
     "MCSDK_FAULT": "The motor-control SDK reported a protection fault.",
     "MCSDK_STOPPED": "MCSDK unexpectedly left the running state.",
     "D6T_OVERTEMP": "D6T motor temperature exceeded 70 C.",
-    "D6T_UNAVAILABLE": "D6T motor temperature is missing, invalid or stale.",
+    "D6T_UNAVAILABLE": (
+        "No valid D6T frame for 3 s (failed frames are retried every 50 ms) "
+        "(D6T SCL/SDA on PB6/PB9 = CN10-27/CN10-24 with 4.7 kOhm pull-ups to 3V3; see docs cablage)."
+    ),
     "CUSTOM_SPEED_TIMEOUT": "Speed failed to follow the reference for 5 seconds.",
     "CUSTOM_MOTOR_STOPPED": "MCSDK left RUN during the Custom startup sequence.",
     "STARTUP_TIMEOUT": "MCSDK did not reach RUN within the startup timeout.",

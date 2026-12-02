@@ -118,7 +118,7 @@ def validate_firmware_root(root: Path) -> None:
     assert numeric_define(drive_header, "OV_TEMPERATURE_HYSTERESIS_C") == 10.0
     assert numeric_define(app_header, "APP_MOTOR_OVERTEMP_C") == 70.0
     assert numeric_define(app_header, "APP_MOTOR_RESTART_TEMP_C") == 65.0
-    assert numeric_define(app_header, "APP_MOTOR_D6T_MAX_AGE_MS") == 1000.0
+    assert numeric_define(app_header, "APP_MOTOR_D6T_MAX_AGE_MS") == 3000.0
     expected_custom_start = {
         "APP_CUSTOM_START_SPEED_RPM": 2000.0,
         "APP_CUSTOM_START_ACCEL_ELEC_HZ_S": 500.0,

@@ -11,8 +11,14 @@ from serial.tools import list_ports
 
 
 EXPECTED_COUNTS = {
-    "emulator": 55,
-    "model": 3,
+    "emulator": (55,),
+    # Firmware built with APP_NEAI_TARGET = APP_NEAI_TARGET_DELTA: DS18B20 block not sent.
+    "emulator-delta": (50,),
+    # APP_NEAI_TARGET = APP_NEAI_TARGET_THERMAL: the 20 EWMAs of preprocess_logs_thermal.py.
+    "emulator-thermal": (20,),
+    # D6T;prediction;load;DS18B20;ambient reference (current firmware), or the
+    # first three fields only (older firmware).
+    "model": (5, 3),
 }
 
 MIN_LOAD_SETPOINT_A = 0.05
@@ -24,17 +30,18 @@ def available_ports() -> str:
     return ", ".join(ports) if ports else "no port detected"
 
 
-def parse_line(raw_line: bytes, expected_count: int = 55) -> list[float]:
+def parse_line(raw_line: bytes, expected_counts: tuple[int, ...] = (55,)) -> list[float]:
     try:
         line = raw_line.decode("ascii").strip()
     except UnicodeDecodeError as exc:
         raise ValueError("non-ASCII bytes received") from exc
 
     fields = line.split(";")
-    if len(fields) != expected_count:
+    if len(fields) not in expected_counts:
         preview = line[:120]
+        expected = " or ".join(str(count) for count in expected_counts)
         raise ValueError(
-            f"{len(fields)} values received instead of {expected_count}: {preview!r}"
+            f"{len(fields)} values received instead of {expected}: {preview!r}"
         )
 
     try:
@@ -61,8 +68,10 @@ def parse_args() -> argparse.Namespace:
         choices=sorted(EXPECTED_COUNTS),
         default="model",
         help=(
-            "model: D6T/prediction/TB-200S load command; "
-            "emulator: vector of 55 features."
+            "model: D6T/prediction/TB-200S load command/DS18B20/ambient reference; "
+            "emulator: vector of 55 features; "
+            "emulator-delta: vector of 50 features (APP_NEAI_TARGET_DELTA); "
+            "emulator-thermal: vector of 20 features (APP_NEAI_TARGET_THERMAL)."
         ),
     )
     return parser.parse_args()
@@ -77,7 +86,7 @@ def main() -> None:
 
     deadline = time.monotonic() + args.timeout
     checked = 0
-    expected_count = EXPECTED_COUNTS[args.mode]
+    expected_counts = EXPECTED_COUNTS[args.mode]
 
     with serial.Serial(args.port, args.baud, timeout=0.5) as connection:
         connection.reset_input_buffer()
@@ -87,12 +96,12 @@ def main() -> None:
             if not raw_line:
                 if time.monotonic() >= deadline:
                     raise TimeoutError(
-                        "no complete line received; check the COM port, 115200 baud, "
+                        f"no complete line received; check the COM port, {args.baud} baud, "
                         "and that firmware_validation is flashed"
                     )
                 continue
 
-            values = parse_line(raw_line, expected_count)
+            values = parse_line(raw_line, expected_counts)
             if args.mode == "model" and not (
                 MIN_LOAD_SETPOINT_A <= values[2] <= MAX_LOAD_SETPOINT_A
             ):
@@ -112,7 +121,7 @@ def main() -> None:
                 )
             elif checked <= 3:
                 print(
-                    f"line {checked}: 55 values, "
+                    f"line {checked}: {len(values)} values, "
                     f"first={values[0]:.6f}, last={values[-1]:.6f}"
                 )
 

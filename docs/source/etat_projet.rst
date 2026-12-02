@@ -12,19 +12,46 @@ Verification status
    :widths: 25, 20, 55
 
    "Strict Sphinx build", "Passed", "No warnings with -W --keep-going"
-   "NanoEdge export consistency", "Passed", "Valid ID, ABI, symbols, dimensions, and Ridge artifacts"
-   "Dashboard, preprocessing, wiring-check, D6T calibration, and validation GUI tests", "Passed", "All unit tests in tests/unit pass"
-   "Motor and TB-200S consistency", "Passed", "Dashboard, firmware, PA5/DAC1, IOC, WBDEF, and Workbench checked"
-   "Embedded/pandas parity", "Passed", "Maximum scaled relative error about 3.3e-7 against a 1e-6 limit on all logs"
-   "Firmware Debug/Release builds", "Passed", "Both projects build in Debug and Release with STM32CubeIDE 2.1.1"
-   "USART1 contract on target", "Passed", "Verified on the programmed board"
+   "NanoEdge export consistency", "Passed", "Valid ID, ABI, symbols, and dimensions for the selected `APP_NEAI_TARGET` (current LSTMR library: 55 axes, absolute target); Ridge artifacts checked when the export is a Ridge"
+   "Dashboard, preprocessing (absolute, delta, thermal), wiring-check, D6T calibration, validation GUI, and demo tests", "Passed", "All unit tests in tests/unit pass"
+   "Motor and TB-200S consistency", "Passed", "Dashboard, firmware, PA5/DAC1, IOC, WBDEF, and Workbench checked; D6T staleness limit 3000 ms in both firmwares"
+   "Embedded/pandas parity", "Passed", "55 features and 20 thermal features plus the ambient reference below the 1e-6 scaled relative error limit on all logs; signal enum and thermal table match the Python scripts"
+   "Firmware builds", "Passed", "STM32CubeIDE 2.1.1 headless Debug builds (2 December 2026): validation firmware with the model (absolute target) and in Serial Emulator mode for the three targets, acquisition firmware"
+   "USART1 contract on target", "To redo", "Verified with the 3-field line; to repeat with the 5-field line and `ERR,RX_DAMAGED` handling"
    "Wiring check (DIAG) on target", "Passed", "Diagnosis rules confirmed on the bench"
    "D6T pixel calibration on target", "Passed", "Live map session completed on the bench"
+   "Demo on target", "To do", "Flash `demo/firmware/firmware_validation_motor_board.hex`, run the `.exe`, and record a demo session"
 
 Open points
 -----------
 
-0. Fault source diagnostic on target
+0. Model retraining
+~~~~~~~~~~~~~~~~~~~
+
+**High priority.** The embedded LSTMR library (`6aec52b312301dde43125606`,
+55 inputs, absolute D6T target) over-estimated the D6T by about 3.5 °C during
+the whole 5 November 2026 session (motor running or stopped, see
+:doc:`validation_ia`): an absolute model extrapolates badly outside the
+ambient range of its training logs. Train a thermal model
+(`preprocess_logs_thermal.py`, 20 inputs, rise above the 26-minute DS18B20
+EWMA), deploy it with `APP_NEAI_TARGET = 2U`, and rebuild the demo `.hex`.
+On the six current logs, which all follow the same `All variable` scenario,
+`preprocess_logs_thermal.py --evaluate` gives a leave-one-log-out error of
+1.76 °C: record the varied logs listed in :doc:`pretraitement` (fixed loads
+and speeds, short runs, warm restarts) and keep one log out of the training.
+
+1. On-target check of the ported changes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**High priority.** The D6T driver now retries a failed frame after 50 ms and
+the motor protection accepts a reading up to 3 s old (both firmwares); the
+validation firmware enables the USART1 FIFO, answers `ERR,RX_DAMAGED`, and
+sends five fields per line. These changes build and pass the host tests but
+have not run on the B-G473E-ZEST1S. Flash both firmwares, run
+`check_wiring.py`, `check_nanoedge_serial.py --mode model`, a validation GUI
+session and the demo, and check that no `D6T_UNAVAILABLE` stop occurs.
+
+2. Fault source diagnostic on target
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **High priority.** The `#FAULT_DIAG` / `#FAULT_TRACE` diagnostic
@@ -43,7 +70,7 @@ Flash both firmwares, repeat the `All variable` profile, and check that the
 `MC_DURATION` stop no longer occurs, that the DS18B20 column stays fresh
 (`quiet_timeouts=0`), and record the verdict of any new stop.
 
-1. Test bench qualification
+3. Test bench qualification
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **High priority.** Software ceilings are 4500 rpm, 28 A for `Iq`, and 30 A
@@ -70,15 +97,18 @@ calibration (0.3892--1.1683 V on PA5/DAC1_OUT2), fitted on 31 readings over
 saturates at about 0.24 A, so a 0.25 A command gives 0.24 A. The logged value is a command, not
 independent current feedback.
 
-2. Reproducibility of performance
+4. Reproducibility of performance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Medium priority.** Scores `0.9632` and `0.9884` come from NanoEdge
-metadata; no versioned command evaluates the model on the CSV files under
-`validation`. A script fixing the evaluated dataset, metrics, filters, and
-model ID would make performance an acceptance criterion.
+**Medium priority.** Scores `0.9634` and `0.9821` come from NanoEdge
+metadata, which mixes rows of the same session between training and test.
+`preprocess_logs_thermal.py --evaluate` gives the leave-one-log-out error of a
+Ridge model on the processed logs, and `validation/plot_validation_ia.py`
+turns every recorded session into archived metrics (`metrics.json`), but no
+versioned command replays the exported library on a held-out log before
+flashing.
 
-3. Coverage and automation
+5. Coverage and automation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Medium priority.** There is no CI; `python .\tests\run_all.py` runs every
@@ -87,13 +117,16 @@ check that needs no board.
 and generator files, and that the dashboard presets match both firmwares and
 the validation GUI. The unit tests cover profile command serialization,
 acknowledgments, startup order and cancellation, preset and collect-only
-startup, two-field telemetry, CSV
-writing, the optional load column, invalid target rows, the wiring-check
-diagnosis rules, and the D6T calibration logic, but not visual
-thresholds, all parser cases, dashboard arguments, or the firmware state
-machines on a host. Firmware builds have no command-line procedure.
+startup, two- three- and five-field telemetry, command retries, CSV
+writing, the optional load column, invalid target rows, the delta and
+thermal preprocessing, the demo state machine and simulation, the
+wiring-check diagnosis rules, and the D6T calibration logic; the firmware C
+harnesses (motor safety, D6T bus emulation, FOC timing, serial control) run
+when the STM32CubeIDE toolchain is installed. Visual rendering and the
+`.exe` are not tested. `demo/tools/build_firmware.ps1` builds the validation
+firmware headlessly; the acquisition firmware has no command-line procedure.
 
-4. Dependencies and privacy
+6. Dependencies and privacy
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Medium priority.** `requirements.txt` pins no versions. Updates to

@@ -6,6 +6,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "datalogging"))
 sys.path.insert(0, str(PROJECT_ROOT / "pretraitement"))
 sys.path.insert(0, str(PROJECT_ROOT / "validation" / "test"))
+sys.path.insert(0, str(PROJECT_ROOT / "validation"))
+sys.path.insert(0, str(PROJECT_ROOT / "demo"))
 sys.path.insert(0, str(PROJECT_ROOT / "tests" / "bench"))
 
 project = "PMSM Temperature Prediction STM32"

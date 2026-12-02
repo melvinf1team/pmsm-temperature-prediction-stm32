@@ -308,7 +308,10 @@ ceiling. Setting the Id target to zero disables this heating current.
 
 A selected D6T pixel strictly above 70 C stops the motor and latches an
 application fault. A missing reading or a last valid reading older than
-1000 ms also stops/prevents startup. A new start is accepted only after a
+3000 ms also stops/prevents startup. The D6T is read every 250 ms and a
+failed frame is retried 50 ms later, so a few corrupted frames never stop
+the motor; only about 3 s without any valid frame does. A new start is
+accepted only after a
 fresh reading at or below 65 C. Pending starts/button actions are cleared;
 cooling never starts the motor automatically. Fault UART events are
 ``#FAULT,D6T_OVERTEMP`` and ``#FAULT,D6T_UNAVAILABLE``. A blocked ``PROFILE``
@@ -377,12 +380,24 @@ D6T sensor
 ----------
 
 `d6t_ir.c` uses software I2C on `PB6`/`PB9`, available at `CN10-27` and
-`CN10-24` respectively. Every 250 ms, the module reads a 35-byte frame (PTAT,
+`CN10-24` respectively, open-drain with the external 4.7 kΩ pull-ups, at
+about 100 kHz (`D6TIR_HALF_PERIOD_US` = 5 µs); SDA is settled before each
+SCL rising edge. Every 250 ms, the module reads a 35-byte frame (PTAT,
 16 pixels, PEC), checks its PEC, and extracts pixel
 `D6TIR_SELECTED_PIXEL_INDEX`. It formats the value in degrees Celsius to one
 decimal place. Until a valid reading exists, `D6TIR_GetCsvValue` returns
 `NaN`. The same macro, in the same file of `firmware_validation`, selects the
 pixel used by the model; both values must match.
+
+A failed frame (NACK, wrong PEC, SDA held low at START, SCL held low by the
+sensor for more than `D6TIR_SCL_WAIT_US` = 2 ms) is not a lost sensor: the
+driver clocks the bus free (up to nine SCL pulses, then START and STOP) and
+retries after `D6TIR_RETRY_MS` = 50 ms. Only after `D6TIR_LOST_AFTER_MS` =
+3 s without a valid frame is the sensor reported missing
+(`#WARN,D6T_IR_NOT_DETECTED`), `d6t_temp_c` logged as `NaN`, and the bus
+polled every 1 s. Before this change, one lost frame delayed the next read by
+2 s while the motor protection required a reading younger than 1 s: the
+validation session of 3 November 2026 stopped on `D6T_UNAVAILABLE` this way.
 
 The driver also keeps the last valid frame. `D6T_FRAME` returns it without a
 new I2C transfer and without touching the motor:
@@ -455,9 +470,11 @@ AI validation firmware
 `firmware_validation` is a second standalone project, simplified for
 NanoEdge validation. It does not include the full dashboard motor protocol or
 ASCII debug module. The UART stream starts automatically, and its format
-depends on `APP_NEAI_MODEL_ENABLED`: D6T temperature, prediction, and
-`load_setpoint_a` with the model enabled, or 55 features with the model
-disabled. Its receive path accepts four predefined `PROFILE,<TOKEN>` commands
+depends on `APP_NEAI_MODEL_ENABLED`: D6T temperature, prediction,
+`load_setpoint_a`, DS18B20 temperature and ambient reference (26 min EWMA)
+with the model enabled, or the model inputs (55, 50, or 20 features
+depending on `APP_NEAI_TARGET`) with the model disabled. Its receive path
+accepts four predefined `PROFILE,<TOKEN>` commands
 plus `STOP` and is used by `temperature_validation_gui.py`. An accepted
 profile answers `ACK,PROFILE,<TOKEN>`; a stop answers `ACK,STOP`.
 The firmware also accepts `LOAD,<amps>` and `LOAD,VARIABLE`. The validation
@@ -465,9 +482,20 @@ GUI does not use them, and a profile command or B2 replaces the load mode
 they set.
 
 The library is stored in `firmware_validation/AI_Model` and linked by both
-Debug and Release configurations. At compile time, `app_ai_model.c` checks
-that the header declares a signal length of 1 and 55 axes, then checks the
-dimensions returned by the library again before initialization.
+Debug and Release configurations. `APP_NEAI_TARGET` in `Inc/app_config.h`
+selects its target: absolute D6T (55 inputs, current library), rise above
+`ds18b20_temp_c` (50 inputs), or rise above the DS18B20 EWMA (20 inputs,
+thermal model, see :doc:`validation_ia`). At compile time, `app_ai_model.c`
+checks that the header declares a signal length of 1 and the number of axes
+of that target, then checks the dimensions returned by the library again
+before initialization.
+
+`preprocess_ewma.c` computes a 60-value vector: the eleven signals of the
+55-feature contract, then `i_s2` (:math:`i_s^2`, copper-loss proxy of the
+thermal model), each as an instantaneous value and four EWMAs. The
+`PreprocessEwmaSignal_t` enum gives the order and `PREPROCESS_EWMA_INDEX`
+the position of an EWMA; `AppAiModel_SelectInputs` copies the inputs of the
+selected target out of the vector.
 
 B2 places a persistent startup intent in the application state machine. If
 MCSDK is still in `STOP` or `FAULT_OVER`, this intent waits for a real return
@@ -476,22 +504,74 @@ startup is retried at a limited rate, without blocking. `MC_StopMotor1` is
 issued only once when entering a fault so MCSDK can reach an acknowledgeable
 state.
 
-The 44 EWMA states are kept in double precision: with spans up to 47400, the
+The 48 EWMA states (12 signals x 4 spans) are kept in double precision: with
+spans up to 47400, the
 float32 increment `alpha * (x - mean)` would fall below the resolution of
 large signals such as `speed_power`. Features are output as float32. The
 state is saved after each sample in two alternating
 snapshots in SRAM section `.noinit`. A signature, version, sequence number,
 and CRC32 allow restoration of the latest complete snapshot after a CPU/NRST
-reset while the board remains powered. Power loss or an inconsistent snapshot
-causes a clean state reset. This strategy does not write to Flash.
+reset while the board remains powered. Power loss, an inconsistent snapshot,
+or a snapshot of another version (version 3 since `i_s2`) causes a clean
+state reset. This strategy does not write to Flash.
 
 The USART1 pump also re-enables the peripheral when necessary and clears
 `ORE`, `FE`, and `NE` flags before continuing the nonblocking TX queue.
 
+`AppDatalog_Init` enables the 8-byte USART1 FIFOs, which the generated
+initialization leaves disabled: a byte arriving while the USART1 interrupt is
+held off (FOC interrupt, DS18B20 critical section) no longer overwrites the
+previous one. A line during which a byte was lost or damaged (overrun,
+framing or noise error, full queue, non-printable byte) is dropped and
+answered with `ERR,RX_DAMAGED`; an over-long line with
+`ERR,RX_LINE_TOO_LONG`; an empty line is ignored. The validation GUI and the
+demo send a command again when they get one of these errors or no answer
+within 0.9 s, up to three attempts within 3 s.
+
 Import the validation firmware separately from
-`firmware_validation/STM32CubeIDE`. Its UART mode is chosen at compile time,
-so a clean build and reflash are required after changing
-`APP_NEAI_MODEL_ENABLED`.
+`firmware_validation/STM32CubeIDE`. Two settings of `Inc/app_config.h` are
+chosen at compile time, so a clean build and reflash are required after
+changing either of them:
+
+.. list-table:: Choice of `APP_NEAI_TARGET`
+   :header-rows: 1
+   :widths: 30 22 12 36
+
+   * - Model trained on
+     - `APP_NEAI_TARGET`
+     - Inputs
+     - Temperature output
+   * - `preprocess_logs_ewma.py` (default, current library)
+     - `0U` (`APP_NEAI_TARGET_ABSOLUTE`)
+     - 55
+     - predicted temperature as is
+   * - `preprocess_logs_delta.py`
+     - `1U` (`APP_NEAI_TARGET_DELTA`)
+     - 50
+     - `ds18b20_temp_c` + predicted rise
+   * - `preprocess_logs_thermal.py`
+     - `2U` (`APP_NEAI_TARGET_THERMAL`)
+     - 20
+     - `ambient_ref_c` (26-min EWMA of the DS18B20) + predicted rise
+
+The three targets take different input counts, so a wrong value stops the
+build (`_Static_assert` in `app_ai_model.c`);
+`tests/consistency/validate_neai_export.py` reports the same mismatch before
+building (`check APP_NEAI_TARGET`).
+
+.. list-table:: Choice of `APP_NEAI_MODEL_ENABLED`
+   :header-rows: 1
+   :widths: 18 50 32
+
+   * - Value
+     - USART1 line (10 Hz, 115200 baud)
+     - Use
+   * - `1U` (default, demo)
+     - `d6t_temp_c;predicted_temp_c;load_setpoint_a;ds18b20_temp_c;ambient_ref_c`
+     - Validation GUI, demo, `check_nanoedge_serial.py --mode model`
+   * - `0U`
+     - The model inputs only (55, 50, or 20 values by `APP_NEAI_TARGET`)
+     - NanoEdge AI Studio Serial Emulator, `--mode emulator*` checks
 
 Motor control and the random B2 profile use the same limits and settings as
 the acquisition firmware. B2 always selects `VARIABLE_ALL`, regardless of a

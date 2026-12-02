@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* B-G473E-ZEST1S : SCL = PB6 (CN10-27), SDA = PB9 (CN10-24), I2C logiciel en
+ * drain ouvert avec pull-ups externes 4,7 kOhm vers 3V3. */
 #define D6TIR_SCL_GPIO_Port         GPIOB
 #define D6TIR_SCL_Pin               GPIO_PIN_6
 #define D6TIR_SDA_GPIO_Port         GPIOB
@@ -19,9 +21,18 @@
 #define D6TIR_SELECTED_PIXEL_INDEX  10U
 
 #define D6TIR_PERIOD_PRESENT_MS     250U
-#define D6TIR_PERIOD_MISSING_MS     2000U
+/* Une trame ratée (parasite des phases moteur, PEC faux, NACK, clock
+ * stretching trop long) n'est pas une perte du capteur : le bus est libéré
+ * puis la lecture est retentée rapidement. Le capteur n'est considéré perdu
+ * qu'après D6TIR_LOST_AFTER_MS sans aucune trame valide. */
+#define D6TIR_RETRY_MS              50U
+#define D6TIR_LOST_AFTER_MS         3000U
+#define D6TIR_PERIOD_MISSING_MS     1000U
+/* ~100 kHz avec les pull-ups externes 4,7 kOhm. */
 #define D6TIR_HALF_PERIOD_US        5U
-#define D6TIR_SCL_WAIT_US           100U
+/* Le D6T peut maintenir SCL bas (clock stretching) pendant qu'il prépare
+ * sa trame ; avec 100 us, une telle attente abandonnait la trame. */
+#define D6TIR_SCL_WAIT_US           2000U
 
 static bool d6tir_has_value = false;
 static uint32_t d6tir_last_valid_ms = 0U;
@@ -96,15 +107,24 @@ static bool D6TIR_ClockHigh(void)
   return true;
 }
 
-static void D6TIR_Start(void)
+static bool D6TIR_Start(void)
 {
   D6TIR_SdaRelease();
   D6TIR_SclRelease();
-  (void)D6TIR_WaitSclHigh();
+  if (!D6TIR_WaitSclHigh())
+  {
+    return false;
+  }
   D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
+  if (!D6TIR_ReadSda())
+  {
+    /* SDA tenu bas par le capteur : pas de START possible. */
+    return false;
+  }
   D6TIR_SdaLow();
   D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
   D6TIR_SclLow();
+  return true;
 }
 
 static void D6TIR_Stop(void)
@@ -130,6 +150,8 @@ static bool D6TIR_WriteByte(uint8_t value)
     {
       D6TIR_SdaLow();
     }
+    /* SDA établi avant le front montant de SCL (montée lente). */
+    D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
 
     if (!D6TIR_ClockHigh())
     {
@@ -137,11 +159,11 @@ static bool D6TIR_WriteByte(uint8_t value)
     }
 
     D6TIR_SclLow();
-    D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
     value <<= 1;
   }
 
   D6TIR_SdaRelease();
+  D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
   if (!D6TIR_ClockHigh())
   {
     return false;
@@ -154,7 +176,9 @@ static bool D6TIR_WriteByte(uint8_t value)
   return ack;
 }
 
-static uint8_t D6TIR_ReadByte(bool ack)
+/* Faux si SCL reste bas au-delà de D6TIR_SCL_WAIT_US : la trame est abandonnée
+ * au lieu d'être complétée avec des bits lus au hasard. */
+static bool D6TIR_ReadByte(bool ack, uint8_t *out)
 {
   uint8_t value = 0U;
 
@@ -163,12 +187,13 @@ static uint8_t D6TIR_ReadByte(bool ack)
   for (uint8_t bit = 0U; bit < 8U; bit++)
   {
     value <<= 1;
-    if (D6TIR_ClockHigh())
+    if (!D6TIR_ClockHigh())
     {
-      if (D6TIR_ReadSda())
-      {
-        value |= 1U;
-      }
+      return false;
+    }
+    if (D6TIR_ReadSda())
+    {
+      value |= 1U;
     }
     D6TIR_SclLow();
     D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
@@ -182,27 +207,50 @@ static uint8_t D6TIR_ReadByte(bool ack)
   {
     D6TIR_SdaRelease();
   }
+  D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
 
-  (void)D6TIR_ClockHigh();
+  if (!D6TIR_ClockHigh())
+  {
+    D6TIR_SdaRelease();
+    return false;
+  }
   D6TIR_SclLow();
   D6TIR_SdaRelease();
   D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
 
-  return value;
+  *out = value;
+  return true;
 }
 
+/* Jusqu'à neuf impulsions SCL : un capteur resté au milieu d'un octet
+ * (trame abandonnée, parasite sur SCL) finit par relâcher SDA. Un START puis
+ * un STOP, SCL haut, remettent ensuite sa machine d'état à zéro. */
 static void D6TIR_BusRecover(void)
 {
   D6TIR_SdaRelease();
   for (uint8_t i = 0U; i < 9U; i++)
   {
     D6TIR_SclRelease();
-    (void)D6TIR_WaitSclHigh();
+    if (!D6TIR_WaitSclHigh())
+    {
+      /* SCL court-circuité ou capteur bloqué : inutile d'insister ici. */
+      return;
+    }
     D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
+    if (D6TIR_ReadSda())
+    {
+      break;
+    }
     D6TIR_SclLow();
     D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
   }
-  D6TIR_Stop();
+  D6TIR_SclRelease();
+  (void)D6TIR_WaitSclHigh();
+  D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
+  D6TIR_SdaLow();
+  D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
+  D6TIR_SdaRelease();
+  D6TIR_DelayUs(D6TIR_HALF_PERIOD_US);
 }
 
 static uint8_t D6TIR_PecUpdate(uint8_t crc, uint8_t value)
@@ -246,8 +294,10 @@ static bool D6TIR_ReadFrame(uint8_t *frame)
   const uint8_t addr_write = (uint8_t)(D6TIR_I2C_ADDR_7BIT << 1);
   const uint8_t addr_read = (uint8_t)(addr_write | 1U);
 
-  D6TIR_Start();
-
+  if (!D6TIR_Start())
+  {
+    goto done;
+  }
   if (!D6TIR_WriteByte(addr_write))
   {
     goto done;
@@ -257,8 +307,10 @@ static bool D6TIR_ReadFrame(uint8_t *frame)
     goto done;
   }
 
-  D6TIR_Start();
-
+  if (!D6TIR_Start())
+  {
+    goto done;
+  }
   if (!D6TIR_WriteByte(addr_read))
   {
     goto done;
@@ -266,7 +318,10 @@ static bool D6TIR_ReadFrame(uint8_t *frame)
 
   for (uint8_t i = 0U; i < D6TIR_FRAME_SIZE; i++)
   {
-    frame[i] = D6TIR_ReadByte(i < (D6TIR_FRAME_SIZE - 1U));
+    if (!D6TIR_ReadByte(i < (D6TIR_FRAME_SIZE - 1U), &frame[i]))
+    {
+      goto done;
+    }
   }
 
   ok = D6TIR_CheckPec(frame);
@@ -325,27 +380,43 @@ void D6TIR_Init(void)
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+  HAL_GPIO_Init(D6TIR_SCL_GPIO_Port, &GPIO_InitStruct);
 
   D6TIR_BusRecover();
 
   first_read_ok = D6TIR_ReadTemperature();
+  if (!first_read_ok)
+  {
+    D6TIR_BusRecover();
+  }
   d6tir_next_read_ms = HAL_GetTick() +
                        (first_read_ok ? D6TIR_PERIOD_PRESENT_MS : D6TIR_PERIOD_MISSING_MS);
 }
 
+/* Vrai tant que la dernière trame valide a moins de D6TIR_LOST_AFTER_MS. */
+static bool D6TIR_HasRecentValue(uint32_t now_ms)
+{
+  return d6tir_has_value &&
+         ((uint32_t)(now_ms - d6tir_last_valid_ms) <= D6TIR_LOST_AFTER_MS);
+}
+
 void D6TIR_Task(uint32_t now_ms)
 {
-  bool ok;
-
   if ((int32_t)(now_ms - d6tir_next_read_ms) < 0)
   {
     return;
   }
 
-  ok = D6TIR_ReadTemperature();
+  if (D6TIR_ReadTemperature())
+  {
+    d6tir_next_read_ms = now_ms + D6TIR_PERIOD_PRESENT_MS;
+    return;
+  }
 
-  d6tir_next_read_ms = now_ms + (ok ? D6TIR_PERIOD_PRESENT_MS : D6TIR_PERIOD_MISSING_MS);
+  /* Trame ratée : libère le bus (capteur resté au milieu d'un octet). */
+  D6TIR_BusRecover();
+  d6tir_next_read_ms = now_ms + (D6TIR_HasRecentValue(now_ms) ? D6TIR_RETRY_MS
+                                                               : D6TIR_PERIOD_MISSING_MS);
 }
 
 bool D6TIR_GetTemperatureC(float *temperature_c)

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Temperature Sensor demo · Getting started guide</title>
+<link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <img class="logo" src="../resources/st_wordmark_white.png" alt="STMicroelectronics">
+  <div class="kicker">Getting started guide · workshops and customer meetings</div>
+  <h1>Virtual<br>Temperature Sensor</h1>
+  <div class="bar"></div>
+  <p class="lead">This guide lets you set up and present the demo, with no technical background.
+  Allow 15 minutes the first time, then 2 minutes before each presentation.</p>
+  <div class="steps">
+    <div><div class="n">01 · once</div><div class="t">Flash the motor board</div><div class="d">The board that drives the motor and runs the AI.</div></div>
+    <div><div class="n">02 · every demo</div><div class="t">Start the demo</div><div class="d">One double-click, then a single button: start or stop the motor.</div></div>
+  </div>
+  <div class="payoff"><span>Step 1 already done? Go straight to step 2, “Start the demo”.</span><img src="../resources/payoff_white.png" alt="Let’s make it happen."></div>
+</section>
+
+<!-- ============================== BEFORE YOU START ============================== -->
+<section class="sheet">
+  <div class="section-head"><h2>Before you start</h2><div class="when">Read once</div></div>
+
+  <h3>What the demo shows</h3>
+  <p>The motor has <strong>no temperature sensor</strong> inside. The STM32 microcontroller that drives it already
+  knows its current and speed. An artificial intelligence model (NanoEdge AI), running directly on this STM32,
+  works out the motor temperature from them in real time.</p>
+  <p>To prove it works, an infrared sensor measures the real motor. The screen shows both values side by side:
+  <strong>the measurement (white)</strong> and <strong>the AI estimate (yellow)</strong>.</p>
+
+  <h3>The demo bench</h3>
+  <p>The bench comes already wired. You only connect the power supplies and the USB cable of the motor board’s ST-LINK.</p>
+
+  <svg class="diagram" viewBox="0 22 700 278" role="img" aria-label="Simplified diagram of the bench">
+    <defs>
+      <style>
+        .bx { fill: #fff; stroke: #001E91; stroke-width: 1.6; }
+        .bxf { fill: #EEF2F6; stroke: #001E91; stroke-width: 1.6; }
+        .lb { font: 500 13px "ST Core", sans-serif; fill: #001E91; }
+        .sm { font: 400 10.5px "ST Core", sans-serif; fill: #4D5A7A; }
+        .usb { stroke: #FAD200; stroke-width: 4; fill: none; stroke-linecap: round; }
+        .usbo { stroke: #C8A800; stroke-width: 6; fill: none; stroke-linecap: round; opacity: .35; }
+        .pw { stroke: #001E91; stroke-width: 2.2; fill: none; }
+        .thin { stroke: #001E91; stroke-width: 1.4; fill: none; }
+        .ir { stroke: #001E91; stroke-width: 1.2; stroke-dasharray: 4 3; fill: none; }
+      </style>
+    </defs>
+    <!-- PC -->
+    <rect class="bx" x="14" y="92" width="130" height="86" rx="6"/>
+    <rect x="26" y="104" width="106" height="58" rx="2" fill="#001E91"/>
+    <rect x="40" y="128" width="30" height="3" fill="#fff"/><rect x="82" y="128" width="30" height="3" fill="#FAD200"/>
+    <text class="lb" x="79" y="198" text-anchor="middle">Windows PC</text>
+    <text class="sm" x="79" y="213" text-anchor="middle">shows the demo</text>
+    <!-- Motor board -->
+    <rect class="bxf" x="268" y="150" width="170" height="78" rx="6"/>
+    <text class="lb" x="353" y="180" text-anchor="middle">Motor board</text>
+    <text class="sm" x="353" y="196" text-anchor="middle">B-G473E-ZEST1S + power stage</text>
+    <text class="sm" x="353" y="211" text-anchor="middle">STM32 + AI</text>
+    <!-- Room temperature sensor -->
+    <rect class="bx" x="160" y="36" width="96" height="36" rx="4"/>
+    <text class="sm" x="208" y="51" text-anchor="middle">room sensor</text>
+    <text class="sm" x="208" y="64" text-anchor="middle">DS18B20</text>
+    <path class="thin" d="M208 72 C 208 120, 290 110, 300 150"/>
+    <!-- Brake controller -->
+    <rect class="bxf" x="300" y="28" width="118" height="58" rx="10"/>
+    <text class="lb" x="359" y="54" text-anchor="middle">Brake controller</text>
+    <text class="sm" x="359" y="70" text-anchor="middle">TB-200S</text>
+    <path class="thin" d="M372 86 L372 150"/>
+    <text class="sm" x="380" y="122">load command</text>
+    <path class="pw" d="M418 57 C 480 57, 520 120, 566 162"/>
+    <text class="sm" x="430" y="48">brake current</text>
+    <!-- Motor -->
+    <circle class="bx" cx="600" cy="189" r="40"/>
+    <circle cx="600" cy="189" r="9" fill="#001E91"/>
+    <text class="lb" x="600" y="250" text-anchor="middle">Motor + brake</text>
+    <path class="pw" d="M438 189 L560 189"/>
+    <text class="sm" x="499" y="182" text-anchor="middle">3 wires</text>
+    <!-- IR sensor -->
+    <rect class="bx" x="566" y="52" width="68" height="30" rx="4"/>
+    <text class="sm" x="600" y="71" text-anchor="middle">infrared</text>
+    <path class="ir" d="M585 82 L590 150 M600 82 L600 150 M615 82 L610 150"/>
+    <text class="sm" x="600" y="40" text-anchor="middle">reference sensor</text>
+    <!-- Power supply -->
+    <rect class="bx" x="283" y="258" width="140" height="34" rx="4"/>
+    <text class="lb" x="353" y="280" text-anchor="middle">Bench power supply</text>
+    <path class="pw" d="M353 258 L353 228"/>
+    <!-- USB PC -> motor board -->
+    <path class="usbo" d="M144 150 C 200 150, 210 189, 268 189"/>
+    <path class="usb" d="M144 150 C 200 150, 210 189, 268 189"/>
+    <text class="sm" x="14" y="246">USB cable to the ST-LINK of the motor board:</text>
+    <text class="sm" x="14" y="260">flashing and demo data</text>
+  </svg>
+  <p class="sm" style="font-size:8.8pt;color:var(--muted);margin-top:1mm">Simplified diagram: the actual layout of your bench may differ.</p>
+
+  <div class="warn">
+    <span class="h">Safety</span>
+    <ul>
+      <li>The motor and its brake turn and <strong>get hot</strong> (up to about 70 °C, where the motor stops by itself): do not touch them during or right after the demo.</li>
+      <li>Do not change the wiring. The brake controller is mains-powered: never touch its terminals. Switch off the power supplies before unplugging anything other than the USB cable.</li>
+    </ul>
+  </div>
+
+  <h3>What you need</h3>
+  <ul class="need">
+    <li>The demo bench, its power supply and its brake controller<span>wired by the project team</span></li>
+    <li>A Windows 10 or 11 PC<span>with one free USB port</span></li>
+    <li>The motor board USB cable<span>plugged into its ST-LINK; a data cable</span></li>
+    <li>The <span class="file" style="display:inline;color:var(--blue);font-size:10pt">demo</span> folder<span>copied to the PC, for example to the Desktop</span></li>
+    <li>STM32CubeProgrammer<span>only for step 1, see “Prepare the PC”</span></li>
+  </ul>
+</section>
+
+<!-- ============================== PREPARE THE PC ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">00</div><h2>Prepare the PC</h2><div class="when">Once per PC<br>about 10 minutes</div></div>
+  <p class="intro">To flash the motor board (step 1), the PC needs ST’s free software, STM32CubeProgrammer.
+  It also installs the USB driver of the board. If you only do step 2 on a PC where the demo has already
+  worked, you can skip this page.</p>
+
+  <ol class="do">
+    <li><strong>Copy the <span class="file">demo</span> folder to the PC</strong>, for example to the Desktop.
+      <div class="sub">From a USB stick or a .zip file: for a .zip, right-click it and choose <span class="ui">Extract All…</span> before going on.</div></li>
+    <li><strong>Download STM32CubeProgrammer</strong> from the ST website:<br>
+      <span class="file">www.st.com/en/development-tools/stm32cubeprog.html</span>
+      <div class="sub"><span class="ui">Get Software</span> button, Windows version. The site asks for a free myST account.</div></li>
+    <li><strong>Install it</strong>, keeping every default choice.
+      <div class="sub">If Windows asks to install STMicroelectronics drivers, accept: they let the PC recognize the board.</div></li>
+  </ol>
+
+  <h3>The files to use in the demo folder</h3>
+  <p>Only these files concern you. The numbered ones appear at the top of the folder, in order.</p>
+  <table class="files">
+    <tr><th>File</th><th>Role</th></tr>
+    <tr><td><span class="file">0 - Tutorial.pdf</span></td><td>This guide (<span class="file">0 - Tutoriel.pdf</span> is the French version).</td></tr>
+    <tr><td><span class="file">1 - Flash the motor board.bat</span></td><td>Step 1, flash the motor board. Once.</td></tr>
+    <tr><td><span class="file">dist\ST_Virtual_Temperature_Sensor.exe</span></td><td>Step 2, the demo program. Every presentation.</td></tr>
+    <tr><td><span class="file">Simulation - rehearse without the bench.bat</span></td><td>Rehearse your presentation without the bench (simulated motor).</td></tr>
+  </table>
+  <p style="font-size:9.4pt;color:var(--muted)">The other files and folders are used by the program: do not move or rename them.</p>
+  <div class="note">
+    <span class="h">Already installed?</span>
+    <p>If STM32CubeIDE is installed on the PC, STM32CubeProgrammer is already there: the script of step 1 finds it by itself.</p>
+  </div>
+
+  <div class="note">
+    <span class="h">“Windows protected your PC” message</span>
+    <p>The first time you double-click a file of the demo, Windows may show this warning because the program is not
+    digitally signed. Click <span class="ui">More info</span>, then <span class="ui">Run anyway</span>.
+    Windows will not ask again for that file.</p>
+  </div>
+</section>
+
+<!-- ============================== STEP 1 ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">01</div><h2>Flash the motor board</h2><div class="when">Once<br>about 1 minute</div></div>
+  <p class="intro">This step installs the demo program, which contains the AI model, on the motor board.
+  Do it again only if someone has used the board for something else in the meantime: this is the case when the demo
+  stays on “Waiting for data…” although everything is connected.</p>
+
+  <ol class="do">
+    <li><strong>Switch on the bench power supply.</strong> The motor does not start by itself: it waits for the demo button.</li>
+    <li><strong>Connect the motor board to the PC</strong> with its USB cable.
+      <div class="sub">This cable goes to the ST-LINK built into the B-G473E-ZEST1S board. Unplug any other ST board from the PC: in any case, the script refuses to flash the wrong board.</div></li>
+    <li><strong>Close the demo</strong> if it is open, and any other ST software.</li>
+    <li><strong>Double-click <span class="file">1 - Flash the motor board.bat</span></strong>. A black window opens and works on its own.</li>
+    <li><strong>Wait for the green message</strong>, then close the window. The board restarts by itself, motor stopped.</li>
+  </ol>
+
+  <div class="console"><span class="cap">What you should see · in French on a French Windows</span><span class="y">  Flashing: motor board (B-G473E-ZEST1S)</span>
+<span class="y">  --------------------------------------</span>
+<span class="g">  [OK] STM32CubeProgrammer found.</span>
+       Looking for the board...
+<span class="g">  [OK] Motor board found.</span>
+       Writing, do not unplug anything (about 10 to 30 seconds)...
+<span class="g">  [OK] Motor board flashed. It has restarted, motor stopped.</span>
+
+<span class="g">  Done. You can close this window.</span></div>
+
+  <h3>If a red message appears</h3>
+  <table>
+    <tr><th>Message</th><th>What to do</th></tr>
+    <tr><td>Motor board not found.</td><td>Check the USB cable and the bench power supply, close the demo and the ST software, then press <span class="ui">Enter</span> to try again.</td></tr>
+    <tr><td>Unknown board: this is not the demo motor board.</td><td>Another ST board is connected. Unplug it from the PC, then press <span class="ui">Enter</span>.</td></tr>
+    <tr><td>STM32CubeProgrammer is not installed on this PC.</td><td>Follow the “Prepare the PC” page.</td></tr>
+    <tr><td>Writing failed.</td><td>Unplug and reconnect the USB cable, then try again. If it keeps failing, contact the project team and send them a photo of the window.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== STEP 2 ============================== -->
+<section class="sheet section">
+  <div class="section-head"><div class="num">02</div><h2>Start the demo</h2><div class="when">Every presentation<br>about 2 minutes</div></div>
+
+  <h3>Before each demo</h3>
+  <ul class="check">
+    <li>The bench power supply is on<span>it powers the motor board and the motor</span></li>
+    <li>The brake controller is on<span>it loads the motor; without it the motor barely heats up</span></li>
+    <li>The motor board is connected to the PC with its USB cable<span>the cable of its ST-LINK</span></li>
+    <li>No other software is using the board<span>close STM32CubeIDE, serial terminals and the other project interfaces</span></li>
+  </ul>
+
+  <h3 style="margin-top:7mm">Start</h3>
+  <ol class="do">
+    <li><strong>Open the <span class="file">dist</span> folder of the demo folder, then double-click <span class="file">ST_Virtual_Temperature_Sensor.exe</span></strong>.
+      <div class="sub">A blue picture shows for about 3 seconds, then the 8-second ST animation. A click or any key skips it.
+      To find it faster next time: right-click the file, <span class="ui">Send to</span>, <span class="ui">Desktop (create shortcut)</span>.</div></li>
+    <li><strong>Look at the top right of the screen.</strong> The demo finds the board by itself within a few seconds:
+      <div class="sub">“Searching for the board…”: it is looking. “Live · COM5” (the number may differ): everything is ready, both temperatures appear.</div></li>
+  </ol>
+
+  <figure>
+    <img style="max-width:125mm" src="images/dashboard_searching.jpg" alt="Demo screen waiting for the board">
+    <figcaption><b>Board not found yet.</b> Top right, “Searching for the board…”. The temperatures stay empty and the button is greyed out.
+    If this lasts more than 10 seconds, see “Troubleshooting” at the end of this guide.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><div class="num">02</div><h2>Present the demo</h2><div class="when">One button<br>or the space bar</div></div>
+
+  <ol class="do">
+    <li><strong>Click <span class="ui">Start the motor</span></strong> (yellow button, bottom left).
+      <div class="sub">The motor starts within a few seconds, then changes speed and load by itself every 2 to 5 seconds. Both curves rise slowly: let it run for at least 3 to 5 minutes.</div></li>
+  </ol>
+  <figure>
+    <img style="max-width:128mm" src="images/dashboard_running.jpg" alt="Demo, motor running">
+    <figcaption><b>Motor running.</b> The white curve (measurement) and the yellow one (AI) rise together. The light band around the white curve shows ±1 °C around the measurement.</figcaption>
+  </figure>
+
+  <ol class="do" start="2" style="counter-reset: step 1">
+    <li><strong>Click <span class="ui">Stop the motor</span></strong> (the same button, now white).
+      <div class="sub">The motor stops, but the measurement goes on: you see the motor cool down, and the AI keeps following. This is often the most convincing moment.</div></li>
+  </ol>
+  <figure>
+    <img style="max-width:128mm" src="images/dashboard_cooling.jpg" alt="Demo, motor cooling down">
+    <figcaption><b>Motor stopped, cooling down.</b> The chart background separates the <i>Motor running</i> and <i>Cooling down</i> phases.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><h2>Reading the screen</h2><div class="when">To answer questions</div></div>
+
+  <table>
+    <tr><th>On screen</th><th>What it means</th></tr>
+    <tr><td><span class="ui">Measured temperature</span> (white)</td><td>Motor temperature measured by the infrared sensor. This is the reference, the “true” value.</td></tr>
+    <tr><td><span class="ui">AI estimate</span> (yellow)</td><td>Temperature computed by the AI on the STM32, with no sensor in the motor.</td></tr>
+    <tr><td><span class="ui">Difference</span></td><td>Gap between the two. The small bars and the word next to them give the level (table below), followed by the average gap since the start.</td></tr>
+    <tr><td><span class="ui">Motor running</span> / <span class="ui">Cooling down</span></td><td>Motor running, or stopped and cooling down. The time spent in the phase is shown at the bottom.</td></tr>
+    <tr><td>White banner at the top</td><td>The motor stopped by itself for safety (for example at 70 °C). This is not a failure: let it cool down, then start it again.</td></tr>
+  </table>
+
+  <h3>Accuracy levels</h3>
+  <table class="levels">
+    <tr><th>Level</th><th>Gap between AI and measurement</th></tr>
+    <tr><td><span class="seg"><i class="on"></i><i></i><i></i><i></i></span>Excellent</td><td>less than 1 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i class="on"></i><i></i><i></i></span>Good</td><td>1 °C to less than 2 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i></i><i class="on"></i><i></i></span>Fair</td><td>2 °C to 3 °C</td></tr>
+    <tr><td><span class="seg"><i></i><i></i><i></i><i class="on"></i></span>Poor</td><td>more than 3 °C</td></tr>
+  </table>
+</section>
+
+<section class="sheet section">
+  <div class="section-head"><h2>Presentation tips</h2><div class="when">Pitch, shortcuts, end of the demo</div></div>
+  <h3 style="margin-top:0">A 30-second pitch</h3>
+  <div class="pitch">
+    <p>“This motor has no temperature sensor. The board that drives it already knows its current and speed:
+    a small artificial intelligence model, running directly on the STM32 microcontroller, works out its
+    temperature in real time.”</p>
+    <p>“Here in white, a real infrared measurement, just to check. In yellow, the AI estimate.
+    The two curves stay together, while the motor heats up and while it cools down.”</p>
+    <p>“The result: one sensor less, so less cost and wiring, and the motor is still monitored.”</p>
+  </div>
+  <h3>Keyboard shortcuts</h3>
+  <table>
+    <tr><td><span class="ui">Space</span></td><td>Start or stop the motor, like the button. Handy with a presentation remote.</td></tr>
+    <tr><td><span class="ui">Esc</span> / <span class="ui">F11</span></td><td>Leave full screen / go back to full screen.</td></tr>
+    <tr><td><span class="ui">Ctrl + R</span></td><td>Clear the chart and start again from zero.</td></tr>
+    <tr><td><span class="ui">⚙</span> (top right)</td><td>Settings: replay the animation, clear the chart, exit the demo.</td></tr>
+  </table>
+
+  <h3>Rehearse without the bench</h3>
+  <div class="tip note">
+    <p>Double-click <span class="file">Simulation - rehearse without the bench.bat</span>: the demo runs with a simulated motor,
+    with no board at all. “Simulation” shows at the top right. Ideal to prepare a presentation, but do not show it as a real measurement.</p>
+  </div>
+</section>
+
+<!-- ============================== TROUBLESHOOTING ============================== -->
+<section class="sheet section">
+  <div class="section-head"><h2>Troubleshooting</h2><div class="when">Most frequent first</div></div>
+
+  <table>
+    <tr><th>What you see</th><th>What to do</th></tr>
+    <tr><td>“Searching for the board…” does not go away</td><td>
+      Check that the motor board’s USB cable is connected to the PC. Try another USB port.
+      Close any other software using the board: only one program at a time can talk to it.
+      On a new PC, install STM32CubeProgrammer (“Prepare the PC” page): it brings the USB driver of the board.</td></tr>
+    <tr><td>“Waiting for data…”: the board is found but no temperature appears</td><td>
+      1. Check that the infrared sensor above the motor is connected: without its measurement, the board sends nothing.<br>
+      2. Switch off the bench power supply, wait 5 seconds, switch it on again.<br>
+      3. If that is not enough, do step 1 again.</td></tr>
+    <tr><td>The <span class="ui">Start the motor</span> button is greyed out</td><td>The demo has no data yet: see the two rows above.</td></tr>
+    <tr><td>The motor is not turning 15 seconds after <span class="ui">Start the motor</span></td><td>Check that the bench power supply is on. Stop the motor, then start it again with the button.</td></tr>
+    <tr><td>The motor turns but hardly heats up</td><td>Check that the brake controller is switched on: it provides the load.</td></tr>
+    <tr><td>White banner “The motor is still too hot”</td><td>The motor will not restart while it is too hot. Wait a few minutes: the cooling curve shows in the meantime.</td></tr>
+    <tr><td>The motor stops by itself, white banner</td><td>Safety stop (temperature limit, current, speed). Let it cool down, then start it again. If it keeps stopping while the motor is not hot, contact the project team.</td></tr>
+    <tr><td>The gap stays at the <span class="ui">Poor</span> level</td><td>Check that the room sensor is away from any heat source (power board, brake). Right after the start, give the measurement a few minutes to settle.</td></tr>
+    <tr><td>The demo does not open, or “Windows protected your PC”</td><td><span class="ui">More info</span>, then <span class="ui">Run anyway</span>. If nothing opens, check that the <span class="file">demo\dist</span> folder contains <span class="file">ST_Virtual_Temperature_Sensor.exe</span>.</td></tr>
+    <tr><td>Red message during step 1</td><td>Read the line under the message: it says what to do. See also the step 1 page.</td></tr>
+  </table>
+
+  <p class="footer-note">Each presentation is recorded automatically in the <span class="file">demo\dist\sessions</span> folder
+  (one file per start). These files let the project team analyse a demo afterwards: there is nothing for you to do.</p>
+</section>
+
+<!-- ============================== END OF THE DEMO AND STORAGE ============================== -->
+<section class="sheet section">
+  <div class="section-head"><h2>Finish and store the demo</h2><div class="when">After each presentation<br>for a long life of the bench</div></div>
+  <p class="intro">The bench is a unique prototype. A few minutes of care after each presentation keep it working for the next ones.</p>
+
+  <h3 style="margin-top:0">Finish</h3>
+  <ol class="do">
+    <li><strong>Close the demo</strong>: <span class="ui">⚙</span> then <span class="ui">Exit the demo</span>, or <span class="ui">Esc</span> then the window’s close button. If the motor was running, the demo stops it first.</li>
+    <li><strong>Switch off the brake controller and the bench power supply</strong>, then unplug the USB cable and the power supplies.</li>
+  </ol>
+
+  <h3>Store the bench carefully in its packaging</h3>
+  <ul class="check">
+    <li>Let the motor and the brake cool down first<span>about 15 minutes: the motor can reach 70 °C</span></li>
+    <li>Leave the bench wired<span>do not unplug the sensor wires, the brake wires or the motor wires</span></li>
+    <li>Put the bench back in its packaging<span>protective foam in place, the boards and the infrared sensor not touching anything, nothing heavy on top</span></li>
+    <li>Pack all the accessories with it<span>power supply, brake controller, USB cable of the motor board, loosely coiled</span></li>
+    <li>Store it in a dry, dust-free place at room temperature<span>never in a car or next to a heater</span></li>
+  </ul>
+
+  <div class="warn">
+    <span class="h">Something damaged or missing?</span>
+    <p>Tell the project team before the next presentation, with a photo if possible: a loose wire or a worn cable is quick to fix, a broken board is not.</p>
+  </div>
+</section>
+
+</body>
+</html>

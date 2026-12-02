@@ -53,6 +53,20 @@ STATUS_REFRESH_MS = 250
 PLOT_WINDOW_SECONDS = 90.0
 PLOT_MAX_POINTS = 1800
 STALE_DATA_SECONDS = 2.0
+# PROFILE/STOP are acknowledged at once; without an answer the button must not stay locked.
+CONTROL_ACK_TIMEOUT_S = 3.0
+# A command without ACK is sent again after this delay, up to the number of
+# attempts below, within CONTROL_ACK_TIMEOUT_S.
+CONTROL_RETRY_INTERVAL_S = 0.9
+CONTROL_MAX_ATTEMPTS = 3
+# Firmware answers to a command damaged on the serial link: sent again.
+RETRYABLE_CONTROL_ERRORS = frozenset({
+    "ERR,RX_DAMAGED",
+    "ERR,RX_LINE_TOO_LONG",
+    "ERR,UNKNOWN_COMMAND",
+    "ERR,BAD_PROFILE",
+    "ERR,BAD_LOAD",
+})
 MIN_LOAD_SETPOINT_A = 0.05
 MAX_LOAD_SETPOINT_A = 0.25
 PROFILE_COLLECT_ONLY = "Collect only"
@@ -92,6 +106,8 @@ CSV_HEADER = (
     "absolute_error_c",
     "cumulative_mae_c",
     "load_setpoint_a",
+    "ds18b20_temp_c",
+    "ambient_ref_c",
 )
 
 COLORS = {
@@ -180,6 +196,10 @@ class ValidationSample:
     absolute_error_c: float
     cumulative_mae_c: float
     load_setpoint_a: float = math.nan
+    # DS18B20 ambient temperature and the ambient reference of the model
+    # (26 min EWMA), recorded only; NaN with an older firmware.
+    ambient_c: float = math.nan
+    ambient_ref_c: float = math.nan
 
 
 ERROR_BANDS = (
@@ -233,8 +253,21 @@ def parse_control_response(raw_line: bytes | str) -> tuple[str, str | None]:
     return "info", None
 
 
-def parse_validation_line(raw_line: bytes | str) -> tuple[float, float, float | None]:
-    """Parse a ``D6T;prediction[;load]`` validation telemetry line."""
+def is_retryable_control_error(line: str) -> bool:
+    """True for a firmware error caused by a command damaged on the link."""
+    return str(line).strip() in RETRYABLE_CONTROL_ERRORS
+
+
+ValidationFrame = tuple[float, float, float | None, float | None, float | None]
+
+
+def parse_validation_line(raw_line: bytes | str) -> ValidationFrame:
+    """Parse a ``D6T;prediction[;load[;ds18b20;ambient_ref]]`` telemetry line.
+
+    Returns ``(d6t, prediction, load, ds18b20, ambient_ref)``; the fields the
+    line does not carry are ``None``. A non-finite DS18B20 value becomes NaN:
+    it is only recorded.
+    """
     if isinstance(raw_line, bytes):
         try:
             line = raw_line.decode("ascii")
@@ -244,13 +277,15 @@ def parse_validation_line(raw_line: bytes | str) -> tuple[float, float, float | 
         line = str(raw_line)
 
     fields = [field.strip() for field in line.strip().split(";")]
-    if len(fields) not in {2, 3}:
-        raise ValueError(f"Expected two or three values; received {len(fields)}.")
+    if len(fields) not in {2, 3, 5}:
+        raise ValueError(f"Expected two, three or five values; received {len(fields)}.")
 
     try:
         actual_c = float(fields[0])
         predicted_c = float(fields[1])
-        load_setpoint_a = float(fields[2]) if len(fields) == 3 else None
+        load_setpoint_a = float(fields[2]) if len(fields) >= 3 else None
+        ambient_c = float(fields[3]) if len(fields) == 5 else None
+        ambient_ref_c = float(fields[4]) if len(fields) == 5 else None
     except ValueError as exc:
         raise ValueError("The frame contains a nonnumeric value.") from exc
 
@@ -261,8 +296,17 @@ def parse_validation_line(raw_line: bytes | str) -> tuple[float, float, float | 
             raise ValueError("The load setpoint contains NaN or an infinite value.")
         if not MIN_LOAD_SETPOINT_A <= load_setpoint_a <= MAX_LOAD_SETPOINT_A:
             raise ValueError("The load setpoint is outside the 0.05 A to 0.25 A range.")
+    if ambient_c is not None and not math.isfinite(ambient_c):
+        ambient_c = math.nan
+    if ambient_ref_c is not None and not math.isfinite(ambient_ref_c):
+        ambient_ref_c = math.nan
 
-    return actual_c, predicted_c, load_setpoint_a
+    return actual_c, predicted_c, load_setpoint_a, ambient_c, ambient_ref_c
+
+
+def csv_float(value: float) -> str:
+    """Six-decimal CSV field, ``NaN`` when the value is unknown."""
+    return f"{value:.6f}" if math.isfinite(value) else "NaN"
 
 
 def classify_error(absolute_error_c: float) -> ErrorBand:
@@ -300,6 +344,7 @@ def is_transient_serial_error(error: Exception) -> bool:
 
 
 def csv_sample_row(sample: ValidationSample) -> tuple[str, ...]:
+    """CSV row of one sample, with the model output as received."""
     load_setpoint = (
         f"{sample.load_setpoint_a:.6f}"
         if math.isfinite(sample.load_setpoint_a)
@@ -313,6 +358,8 @@ def csv_sample_row(sample: ValidationSample) -> tuple[str, ...]:
         f"{sample.absolute_error_c:.6f}",
         f"{sample.cumulative_mae_c:.6f}",
         load_setpoint,
+        csv_float(sample.ambient_c),
+        csv_float(sample.ambient_ref_c),
     )
 
 
@@ -334,6 +381,11 @@ class CsvSessionRecorder:
         self.stream.close()
 
 
+def optional_float(value: float | None) -> float:
+    """``value`` as a float, NaN when it is missing."""
+    return math.nan if value is None else float(value)
+
+
 class SessionAccumulator:
     """Calculate instantaneous errors and cumulative mean absolute error (MAE)."""
 
@@ -351,10 +403,13 @@ class SessionAccumulator:
         actual_c: float,
         predicted_c: float,
         load_setpoint_a: float = math.nan,
+        ambient_c: float = math.nan,
+        ambient_ref_c: float = math.nan,
     ) -> ValidationSample:
         if self.started_at_s is None:
             self.started_at_s = timestamp_s
 
+        load_setpoint_a = float(load_setpoint_a)
         signed_error_c = predicted_c - actual_c
         absolute_error_c = abs(signed_error_c)
         self.count += 1
@@ -367,14 +422,21 @@ class SessionAccumulator:
             signed_error_c=signed_error_c,
             absolute_error_c=absolute_error_c,
             cumulative_mae_c=self.total_absolute_error_c / self.count,
-            load_setpoint_a=float(load_setpoint_a),
+            load_setpoint_a=load_setpoint_a,
+            ambient_c=optional_float(ambient_c),
+            ambient_ref_c=optional_float(ambient_ref_c),
         )
 
 
 class TemperatureValidationApp(tk.Tk):
     """Main interface for real-time temperature validation."""
 
-    def __init__(self, *, demo: bool = False, initial_port: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        demo: bool = False,
+        initial_port: str | None = None,
+    ) -> None:
         super().__init__()
 
         self.title("NanoEdge AI Temperature Validation")
@@ -408,6 +470,7 @@ class TemperatureValidationApp(tk.Tk):
         )
         self.active_profile_token: str | None = None
         self.pending_control_command: str | None = None
+        self.pending_control_sent_s: float | None = None
         self.control_command_error: str | None = None
         self.gui_started_motor = False
         # Firmware motor stop: header text, verdict collection and report file.
@@ -1758,9 +1821,54 @@ class TemperatureValidationApp(tk.Tk):
             return False
 
         self.pending_control_command = pending_command
+        self.pending_control_sent_s = time.monotonic()
+        self.pending_control_bytes = command
+        self.pending_control_attempts = 1
+        self.pending_control_last_sent_s = self.pending_control_sent_s
         self.control_command_error = None
         self.update_profile_controls_state()
         self.set_status("Command sent · waiting for firmware ACK", COLORS["orange"])
+        return True
+
+    def expire_pending_control_command(self, now: float | None = None) -> bool:
+        """Release the profile buttons when a command got no ACK/ERR in time."""
+        sent_s = getattr(self, "pending_control_sent_s", None)
+        if self.pending_control_command is None or sent_s is None:
+            return False
+        now = time.monotonic() if now is None else now
+        if (now - sent_s) <= CONTROL_ACK_TIMEOUT_S:
+            last_sent_s = getattr(self, "pending_control_last_sent_s", None) or sent_s
+            if (now - last_sent_s) >= CONTROL_RETRY_INTERVAL_S:
+                TemperatureValidationApp.retry_pending_control_command(self, now)
+            return False
+        self.control_command_error = (
+            f"no answer to {self.pending_control_command} within "
+            f"{CONTROL_ACK_TIMEOUT_S:g} s (check the port and the validation firmware)"
+        )
+        self.pending_control_command = None
+        self.pending_control_sent_s = None
+        self.update_profile_controls_state()
+        return True
+
+    def retry_pending_control_command(self, now: float | None = None) -> bool:
+        """Send the pending command again (lost or damaged on the link)."""
+        command = getattr(self, "pending_control_bytes", None)
+        attempts = getattr(self, "pending_control_attempts", CONTROL_MAX_ATTEMPTS)
+        connection = getattr(self, "serial_connection", None)
+        if (
+            self.pending_control_command is None
+            or command is None
+            or connection is None
+            or attempts >= CONTROL_MAX_ATTEMPTS
+        ):
+            return False
+        try:
+            connection.write(command)
+            connection.flush()
+        except Exception:
+            return False
+        self.pending_control_attempts = attempts + 1
+        self.pending_control_last_sent_s = time.monotonic() if now is None else now
         return True
 
     def launch_selected_profile(self) -> None:
@@ -1922,22 +2030,11 @@ class TemperatureValidationApp(tk.Tk):
                     self.events.put(("control", (generation, control_line)))
                     continue
                 try:
-                    actual_c, predicted_c, load_setpoint_a = parse_validation_line(raw_line)
+                    frame = parse_validation_line(raw_line)
                 except ValueError as exc:
                     self.events.put(("invalid", (generation, str(exc))))
                     continue
-                self.events.put(
-                    (
-                        "sample",
-                        (
-                            generation,
-                            time.monotonic(),
-                            actual_c,
-                            predicted_c,
-                            load_setpoint_a,
-                        ),
-                    )
-                )
+                self.events.put(("sample", (generation, time.monotonic(), *frame)))
 
     def handle_control_response(self, control_line: str) -> None:
         """Reflect PROFILE/STOP acknowledgements and firmware errors in the UI."""
@@ -1945,6 +2042,12 @@ class TemperatureValidationApp(tk.Tk):
             self.handle_fault_line(control_line)
             return
         response_kind, token = parse_control_response(control_line)
+        if (
+            response_kind == "error"
+            and is_retryable_control_error(control_line)
+            and TemperatureValidationApp.retry_pending_control_command(self)
+        ):
+            return
         if response_kind == "error":
             self.pending_control_command = None
             self.control_command_error = control_line
@@ -2052,21 +2155,18 @@ class TemperatureValidationApp(tk.Tk):
             while True:
                 event, payload = self.events.get_nowait()
                 if event == "sample":
-                    (
-                        generation,
-                        timestamp_s,
-                        actual_c,
-                        predicted_c,
-                        load_setpoint_a,
-                    ) = payload  # type: ignore[misc]
+                    generation, timestamp_s, actual_c, predicted_c, load_setpoint_a, *ambient = (
+                        payload  # type: ignore[misc]
+                    )
+                    ambient_c, ambient_ref_c = (list(ambient) + [None, None])[:2]
                     if is_current_connection_event(generation, self.connection_generation):
-                        if load_setpoint_a is None:
-                            load_setpoint_a = math.nan
                         self.add_sample(
                             float(timestamp_s),
                             float(actual_c),
                             float(predicted_c),
-                            float(load_setpoint_a),
+                            optional_float(load_setpoint_a),
+                            optional_float(ambient_c),
+                            optional_float(ambient_ref_c),
                         )
                 elif event == "control":
                     generation, control_line = payload  # type: ignore[misc]
@@ -2097,6 +2197,8 @@ class TemperatureValidationApp(tk.Tk):
         actual_c: float,
         predicted_c: float,
         load_setpoint_a: float = math.nan,
+        ambient_c: float = math.nan,
+        ambient_ref_c: float = math.nan,
     ) -> None:
         stream_was_stale = (
             self.last_sample_monotonic is None
@@ -2107,6 +2209,8 @@ class TemperatureValidationApp(tk.Tk):
             actual_c,
             predicted_c,
             load_setpoint_a,
+            ambient_c,
+            ambient_ref_c,
         )
         self.session_samples.append(sample)
         self.plot_samples.append(sample)
@@ -2343,6 +2447,7 @@ class TemperatureValidationApp(tk.Tk):
         if self.demo_mode:
             self.set_status("Demo mode", COLORS["blue"])
         elif self.serial_connection is not None:
+            self.expire_pending_control_command()
             if self.control_command_error is not None:
                 self.set_status(f"Firmware: {self.control_command_error}", COLORS["red"])
             elif self.pending_control_command is not None:
@@ -2425,7 +2530,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    app = TemperatureValidationApp(demo=args.demo, initial_port=args.port)
+    app = TemperatureValidationApp(
+        demo=args.demo,
+        initial_port=args.port,
+    )
     app.protocol("WM_DELETE_WINDOW", app.on_close)
     app.mainloop()
 

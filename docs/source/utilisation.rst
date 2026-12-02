@@ -273,6 +273,12 @@ Do not feed that optional 56th value to the embedded model. Then
 compare the model-feature order with
 `firmware_validation/AI_Model/feature_order.txt` before replacing the model.
 
+For a thermal model (recommended for new models), import the files of
+`pretraitement/logs_processed_thermal` instead: the first column is
+`rise_t_c` (D6T minus the 26-minute EWMA of `ds18b20_temp_c`), followed by
+20 EWMAs, one row per second. The order is in `feature_order_thermal.txt`
+(see :doc:`pretraitement`).
+
 On-device validation
 --------------------
 
@@ -306,9 +312,13 @@ owns the active profile, disconnecting or closing attempts a safety `STOP`.
 
 Telemetry remains independent of this control choice:
 
-* model enabled: `d6t_temp_c;predicted_temp_c;load_setpoint_a`;
-* model disabled: 55 numeric values for the Serial Emulator.
+* model enabled: `d6t_temp_c;predicted_temp_c;load_setpoint_a;ds18b20_temp_c;ambient_ref_c`;
+* model disabled: the model inputs for the Serial Emulator (55, 50, or 20
+  values depending on `APP_NEAI_TARGET`).
 
-Select the mode with `APP_NEAI_MODEL_ENABLED` in `Inc/app_config.h`. Perform a
+Select the mode with `APP_NEAI_MODEL_ENABLED` and the model target with
+`APP_NEAI_TARGET` in `Inc/app_config.h`. Perform a
 clean build and flash the board after each change. See :doc:`validation_ia`
-for the full procedure and model replacement.
+for the full procedure and model replacement. For workshops, the full-screen
+demo of `demo/` uses the same stream and the `VARIABLE_ALL` profile (see
+`demo/README.md`).

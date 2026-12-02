@@ -59,8 +59,8 @@ static inline void PIDREG_SPEED_setUi_pu(TestPid *p, fixp30_t v) { p->ui = v; }
 static inline void PIDREG_SPEED_setOutputLimits(TestPid *p, fixp30_t hi, fixp30_t lo)
 { p->upper = hi; p->lower = lo; }
 
-/* GPIO declarations let the real D6T driver compile. Its I2C functions are
- * discarded by --gc-sections in cache/freshness tests, never executed. */
+/* GPIO declarations let the real D6T driver compile and run against the
+ * emulated sensor of d6t_freshness_harness.c. */
 typedef struct { uint32_t Pin, Mode, Pull, Speed; } GPIO_InitTypeDef;
 typedef struct { uint32_t DEMCR; } TestCoreDebug;
 typedef struct { uint32_t CYCCNT, CTRL; } TestDwt;
