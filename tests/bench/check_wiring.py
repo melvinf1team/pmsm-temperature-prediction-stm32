@@ -6,8 +6,8 @@ command network on PA5, and the power-stage supply. Each failure is turned into
 probable causes: missing wire, wire on a neighbouring Morpho pin, swapped or
 shorted lines, missing pull-up, missing supply, and so on.
 
-``--motor`` additionally runs the motor at low speed to check the U/V/W phases,
-the d/q telemetry, and the brake response to a 0.05 A -> 0.25 A step.
+``--motor`` additionally runs the motor to check the U/V/W phases, the d/q
+telemetry, and the brake response to a 0.05 A -> 0.10 A step.
 
 Usage::
 
@@ -75,11 +75,17 @@ DS18B20_RANGE_C = (-20.0, 85.0)
 DS18B20_POWER_ON_CENTI = 8500
 
 MIN_LOAD_A = 0.05
-MAX_LOAD_A = 0.25
+# 0.20 A already needs about 18 A of Iq on the DeWalt bench (logs): 0.10 A is enough to see the brake.
+MAX_LOAD_A = 0.10
 SPEED_REACHED_RATIO = 0.9
 SPEED_TRACKING_TOLERANCE = 0.15
 BRAKE_MIN_DELTA_IQ_A = 0.15
 BRAKE_MIN_SPEED_DROP = 0.05
+# Staged start of the firmware (APP_CUSTOM_* in app_motor_control.h): the brake stays at 0.05 A until the
+# speed holds +/-5 % of the target (#CUSTOM,READY), then any increase ramps at 0.04 A/s.
+CUSTOM_SPEED_TOLERANCE = 0.05
+CUSTOM_READY_TIMEOUT_S = 20.0
+LOAD_RAMP_A_PER_S = 0.04
 
 CSV_COLUMNS = (
     "stm32_time_ms",
@@ -182,6 +188,7 @@ class MotorTestResult:
     target_rpm: float
     started: bool = False
     reached_speed: bool = False
+    custom_ready: bool = False
     error: Optional[str] = None
     status: Optional[dict[str, str]] = None
     fault_phase: Optional[str] = None
@@ -781,8 +788,21 @@ def diagnose_brake(result: MotorTestResult, wiring: CheckResult) -> CheckResult:
         return CheckResult(
             name,
             "WARN",
-            "The brake reacts but 0.25 A stops the motor on overcurrent.",
-            ["Brake torque at 0.25 A exceeds the configured --iq-limit/--hard-limit."],
+            f"The brake reacts but {MAX_LOAD_A:.2f} A stops the motor on overcurrent.",
+            [f"Brake torque at {MAX_LOAD_A:.2f} A exceeds the configured --iq-limit/--hard-limit."],
+        )
+    if not result.custom_ready:
+        speed = mean([sample.speed_rpm for sample in result.windows.get("base", [])])
+        return CheckResult(
+            name,
+            "FAIL",
+            f"The firmware kept the brake at {MIN_LOAD_A:.2f} A: its staged start never completed (#CUSTOM,READY).",
+            [
+                f"Speed {speed:.0f} rpm for a {result.target_rpm:.0f} rpm target: the firmware raises the brake only "
+                f"while the speed stays within {CUSTOM_SPEED_TOLERANCE * 100:.0f} % of the target."
+            ]
+            + describe_fault(result.status),
+            ["Run again at another --speed in the bench range (3000-4000 rpm)."],
         )
 
     base = result.windows.get("base", []) + result.windows.get("release", [])
@@ -803,7 +823,7 @@ def diagnose_brake(result: MotorTestResult, wiring: CheckResult) -> CheckResult:
     )
 
     if math.isfinite(load_brake) and abs(load_brake - MAX_LOAD_A) > 0.01:
-        return CheckResult(name, "FAIL", "The firmware did not apply the 0.25 A setpoint.", [summary])
+        return CheckResult(name, "FAIL", f"The firmware did not apply the {MAX_LOAD_A:.2f} A setpoint.", [summary])
     if delta_iq >= max(BRAKE_MIN_DELTA_IQ_A, 0.1 * abs(iq_base)) or speed_drop >= BRAKE_MIN_SPEED_DROP:
         return CheckResult(name, "OK", summary)
 
@@ -817,7 +837,9 @@ def diagnose_brake(result: MotorTestResult, wiring: CheckResult) -> CheckResult:
             "TB-200S not powered, or OUT+/OUT- not connected to the brake coil.",
             "Brake not mechanically coupled to the motor shaft.",
         ]
-    return CheckResult(name, "FAIL", "No measurable brake torque between 0.05 A and 0.25 A. " + summary, causes)
+    return CheckResult(
+        name, "FAIL", f"No measurable brake torque between {MIN_LOAD_A:.2f} A and {MAX_LOAD_A:.2f} A. " + summary, causes
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -835,6 +857,7 @@ class BoardLink:
         self.header: list[str] = []
         self.rows: list[dict[str, str]] = []
         self.status: Optional[dict[str, str]] = None
+        self.custom_ready = False
 
     def send(self, command: str) -> None:
         # Same pacing as the dashboard: USART1 has no RX FIFO enabled.
@@ -869,6 +892,8 @@ class BoardLink:
                 self.rows.append(dict(zip(self.header, values)))
         elif line.startswith("STATUS,"):
             self.status = parse_fields(line.split(",")[1:])
+        elif line.startswith("#CUSTOM,READY"):
+            self.custom_ready = True
 
     def read_for(self, duration_s: float) -> list[str]:
         lines = []
@@ -1013,6 +1038,26 @@ def collect_window(link: BoardLink, settle_s: float, window_s: float) -> tuple[l
     return samples, motor_faulted(link)
 
 
+def wait_for_custom_ready(link: BoardLink, timeout_s: float) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while not link.custom_ready and time.monotonic() < deadline:
+        link.read_for(1.0)
+        if motor_faulted(link):
+            break
+    return link.custom_ready
+
+
+def wait_for_load(link: BoardLink, target_a: float, timeout_s: float) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        start = len(link.rows)
+        link.read_for(0.5)
+        loads = [sample.load_a for sample in rows_to_samples(link.rows[start:])]
+        if loads and abs(loads[-1] - target_a) <= 0.005:
+            return True
+    return False
+
+
 def run_motor_test(link: BoardLink, args: argparse.Namespace) -> MotorTestResult:
     result = MotorTestResult(target_rpm=args.speed)
     try:
@@ -1038,13 +1083,21 @@ def run_motor_test(link: BoardLink, args: argparse.Namespace) -> MotorTestResult
             result.status = link.query_status()
             return result
 
+        result.custom_ready = wait_for_custom_ready(link, CUSTOM_READY_TIMEOUT_S)
+        if not result.custom_ready:
+            result.windows["base"], _faulted = collect_window(link, 0.0, args.window)
+            result.status = link.query_status()
+            return result
+
+        ramp_timeout_s = 1.0 + (MAX_LOAD_A - MIN_LOAD_A) / LOAD_RAMP_A_PER_S + 3.0
         steps = (
-            ("base", f"LOAD,{MIN_LOAD_A:.3f}"),
-            ("brake", f"LOAD,{MAX_LOAD_A:.3f}"),
-            ("release", f"LOAD,{MIN_LOAD_A:.3f}"),
+            ("base", MIN_LOAD_A),
+            ("brake", MAX_LOAD_A),
+            ("release", MIN_LOAD_A),
         )
-        for phase, command in steps:
-            link.command(command, "LOAD")
+        for phase, load_a in steps:
+            link.command(f"LOAD,{load_a:.3f}", "LOAD")
+            wait_for_load(link, load_a, ramp_timeout_s)
             samples, faulted = collect_window(link, args.settle, args.window)
             result.windows[phase] = samples
             if faulted:
@@ -1115,9 +1168,9 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--motor", action="store_true", help="Also run the motor to check U/V/W and the brake.")
     parser.add_argument("--yes", action="store_true", help="Start the motor without confirmation.")
     parser.add_argument("--no-direction-prompt", action="store_true", help="Do not ask for the rotation direction.")
-    parser.add_argument("--speed", type=float, default=1500.0, help="Test speed in rpm (100-4500).")
-    parser.add_argument("--iq-limit", type=float, default=6.0, help="Iq limit in A during the motor test.")
-    parser.add_argument("--hard-limit", type=float, default=10.0, help="Total-current stop threshold in A.")
+    parser.add_argument("--speed", type=float, default=3000.0, help="Test speed in rpm (100-4500).")
+    parser.add_argument("--iq-limit", type=float, default=12.0, help="Iq limit in A during the motor test.")
+    parser.add_argument("--hard-limit", type=float, default=16.0, help="Total-current stop threshold in A.")
     parser.add_argument("--accel", type=float, default=50.0, help="Acceleration in electrical Hz/s (max 50).")
     parser.add_argument("--settle", type=float, default=1.5, help="Settling time after each load step in s.")
     parser.add_argument("--window", type=float, default=3.0, help="Measurement window per load step in s.")

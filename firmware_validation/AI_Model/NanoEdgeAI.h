@@ -35,11 +35,11 @@ provided that the following conditions are met:
 #include <stdint.h>
 
 /* NEAI ID */
-#define NEAI_ID "6aec52b312301dde43125606"
+#define NEAI_ID "6b112f5e0aba10f68ba805f0"
 
 /* Input signal configuration */
 #define NEAI_INPUT_SIGNAL_LENGTH 1
-#define NEAI_INPUT_AXIS_NUMBER 55
+#define NEAI_INPUT_AXIS_NUMBER 20
 
 
 /* Regression configuration */

@@ -1,0 +1,123 @@
+[
+  {
+    "absolute": {
+      "input_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "output_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "context": null
+    }
+  },
+  {
+    "pooling": {
+      "input_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "output_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "context": null,
+      "strategy": "moving_average",
+      "output_percentage": 43,
+      "n_windows": 1
+    }
+  },
+  {
+    "normalize": {
+      "input_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "output_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "context": {
+        "_frozen": false,
+        "stats": {
+          "_frozen": false,
+          "min_val": null,
+          "max_val": null,
+          "mean_val": [
+            [
+              0.9866055846214294,
+              0.9832627773284912,
+              0.9609037041664124,
+              0.9213159680366516,
+              1447.1793212890625,
+              1442.2567138671875,
+              1409.4031982421875,
+              1351.232666015625,
+              4.970790386199951,
+              4.954103469848633,
+              4.842028617858887,
+              4.643795967102051,
+              18.590747833251953,
+              18.528793334960938,
+              18.109933853149414,
+              17.368762969970703,
+              65.78482055664062,
+              65.5675048828125,
+              64.0926742553711,
+              61.48582458496094
+            ]
+          ],
+          "std_val": [
+            [
+              1.0927780866622925,
+              0.9601314067840576,
+              0.7883031964302063,
+              0.6527199149131775,
+              1603.595458984375,
+              1409.9359130859375,
+              1158.7021484375,
+              960.3473510742188,
+              5.509270191192627,
+              4.82944917678833,
+              3.953005790710449,
+              3.262570381164551,
+              20.605770111083984,
+              18.047077178955078,
+              14.75710391998291,
+              12.167963981628418,
+              73.1537094116211,
+              63.89924240112305,
+              52.08235549926758,
+              42.80506134033203
+            ]
+          ],
+          "q_low_val": null,
+          "q_high_val": null
+        }
+      },
+      "method": "zscore"
+    }
+  },
+  {
+    "quadratic_expansion": {
+      "input_dimension": {
+        "n_samples": 41059,
+        "n_features": 1,
+        "n_channels": 20
+      },
+      "output_dimension": {
+        "n_samples": 41059,
+        "n_features": 2,
+        "n_channels": 20
+      },
+      "context": null
+    }
+  }
+]

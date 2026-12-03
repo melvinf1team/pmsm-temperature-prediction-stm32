@@ -39,6 +39,7 @@ Thumbs.db
 
 # Others
 *.docx
+*.pptx
 Essai_pelm5643.pdf
 # Inventory workbooks, rebuilt by inventories/generate_*_inventories.py
 inventories/*.xlsx

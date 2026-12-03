@@ -1,0 +1,20 @@
+[
+  {
+    "absolute": {}
+  },
+  {
+    "pooling": {
+      "strategy": "moving_average",
+      "output_percentage": 43,
+      "n_windows": 1
+    }
+  },
+  {
+    "normalize": {
+      "method": "zscore"
+    }
+  },
+  {
+    "quadratic_expansion": {}
+  }
+]

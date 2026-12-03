@@ -238,8 +238,10 @@ python .\tests\bench\check_wiring.py --port COM5 --motor
 The first command keeps the motor stopped, sends `DIAG`, records 3 seconds of
 logging, and reports `OK`, `WARN`, `FAIL`, or `SKIP` with the probable causes
 for the D6T, the DS18B20, the TB-200S command, and the power stage. `--motor`
-asks for confirmation, then runs the motor at 1500 rpm to check the U/V/W
-phases and the brake response. Useful options: `--speed`, `--iq-limit`,
+asks for confirmation, then runs the motor at 3000 rpm (12 A `Iq` limit,
+16 A hard stop) to check the U/V/W phases and the brake response to a
+0.05 → 0.10 → 0.05 A step, measured after `#CUSTOM,READY` and once the
+firmware brake ramp reaches each setpoint. Useful options: `--speed`, `--iq-limit`,
 `--hard-limit`, `--accel`, `--yes` (no confirmation), and
 `--no-direction-prompt`. Exit code: `0` without failure, `1` with a failure,
 `2` when the port cannot be opened. See `docs/source/utilisation.rst` for the

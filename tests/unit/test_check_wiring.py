@@ -13,6 +13,7 @@ if str(BENCH_DIR) not in sys.path:
 
 import check_wiring
 from check_wiring import (
+    MAX_LOAD_A,
     RAIL_CAUSE,
     VALIDATION_FIRMWARE_LINE,
     BoardLink,
@@ -314,10 +315,12 @@ class StreamTests(unittest.TestCase):
 
 class MotorTests(unittest.TestCase):
     def running_result(self, brake_iq: float, direction_ok: Optional[bool] = True) -> MotorTestResult:
-        result = MotorTestResult(target_rpm=1500.0, started=True, reached_speed=True, direction_ok=direction_ok)
+        result = MotorTestResult(
+            target_rpm=1500.0, started=True, reached_speed=True, custom_ready=True, direction_ok=direction_ok
+        )
         result.windows = {
             "base": samples(30, 1500.0, 1.0, 0.05),
-            "brake": samples(30, 1490.0, brake_iq, 0.25),
+            "brake": samples(30, 1490.0, brake_iq, MAX_LOAD_A),
             "release": samples(30, 1500.0, 1.0, 0.05),
         }
         return result
@@ -358,6 +361,19 @@ class MotorTests(unittest.TestCase):
         wiring = CheckResult("TB-200S", "FAIL", "Nothing is connected to CN7-32 (PA5).")
         result = diagnose_brake(self.running_result(brake_iq=1.02), wiring)
         self.assertIn("CN7-32", result.causes[0])
+
+    def test_staged_start_not_completed_explains_the_held_brake(self) -> None:
+        motor = MotorTestResult(target_rpm=1500.0, started=True, reached_speed=True)
+        motor.windows = {"base": samples(30, 1396.0, 1.8, 0.05)}
+        result = diagnose_brake(motor, CheckResult("TB-200S", "OK", ""))
+        self.assertEqual(result.status, "FAIL")
+        self.assertIn("#CUSTOM,READY", result.summary)
+        self.assertIn("1396 rpm", result.causes[0])
+
+    def test_link_records_custom_ready(self) -> None:
+        link = fake_link(unsolicited="#CUSTOM,START\r\n#CUSTOM,READY\r\n")
+        link.read_for(0.2)
+        self.assertTrue(link.custom_ready)
 
 
 class BoardLinkTests(unittest.TestCase):

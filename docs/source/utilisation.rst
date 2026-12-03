@@ -52,14 +52,17 @@ and the fix to apply.
    "Power stage", "Bus voltage below 8 V; latched MCSDK faults"
 
 `--motor` asks the operator to confirm (`yes` or `oui`, or use `--yes`), then runs the
-motor at 1500 rpm with a 6 A `Iq` limit and a 10 A hard stop (`--speed`,
+motor at 3000 rpm with a 12 A `Iq` limit and a 16 A hard stop (`--speed`,
 `--iq-limit`, `--hard-limit`, and `--accel` change these values). If the
 motor does not start, `STATUS` gives the firmware stop reason and the MCSDK
 fault bits, which are translated into causes: disconnected phase, phase
 short, undervoltage, blocked rotor. Once the motor runs, the script checks the
 d/q telemetry, asks whether the rotation direction is correct to detect two
-swapped phases, then applies 0.05, 0.25, and 0.05 A to the TB-200S and
-checks that `Iq` rises or the speed drops.
+swapped phases, waits for `#CUSTOM,READY` (the firmware raises the brake only
+while the speed stays within 5 % of the target), then applies 0.05, 0.10, and
+0.05 A to the TB-200S, waits for the firmware brake ramp (0.04 A/s) to reach
+each setpoint, and checks that `Iq` rises or the speed drops. 0.10 A is
+enough: 0.20 A already needs about 18 A of `Iq` on this bench.
 
 The exit code is `0` without failure, `1` with at least one failure, and `2`
 when the port cannot be opened. Misplaced wires are only searched on the free

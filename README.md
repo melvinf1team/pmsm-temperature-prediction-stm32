@@ -156,11 +156,13 @@ with its probable causes:
   voltage on ADJ;
 - **power stage**: bus voltage and latched MCSDK faults.
 
-`--motor` asks for confirmation (or `--yes`), runs the motor at 1500 rpm with
-a 6 A `Iq` limit, and checks the U/V/W phases: MCSDK faults and firmware stop
+`--motor` asks for confirmation (or `--yes`), runs the motor at 3000 rpm with
+a 12 A `Iq` limit and a 16 A hard stop, and checks the U/V/W phases: MCSDK faults and firmware stop
 reasons are decoded when the motor does not start, the d/q telemetry is
 checked, the rotation direction is asked to detect swapped phases, and the
-brake response to a 0.05 → 0.25 → 0.05 A step is measured. The exit code is
+brake response to a 0.05 → 0.10 → 0.05 A step is measured once the firmware
+reports `#CUSTOM,READY` (speed held within 5 % of the target) and its brake
+ramp has reached each setpoint. The exit code is
 `0` without failure, `1` with at least one failure, and `2` when the port
 cannot be opened.
 
