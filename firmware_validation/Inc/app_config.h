@@ -22,13 +22,13 @@
  *   the 20 loss-related EWMAs (pretraitement/preprocess_logs_thermal.py);
  *   output EWMA(ds18b20_temp_c) + predicted rise.
  * It must match the library in AI_Model: the build stops otherwise. The
- * current library is the 55-feature absolute model. */
+ * current library is the 20-feature thermal Ridge model. */
 #define APP_NEAI_TARGET_ABSOLUTE  0U
 #define APP_NEAI_TARGET_DELTA     1U
 #define APP_NEAI_TARGET_THERMAL   2U
 
 #ifndef APP_NEAI_TARGET
-#define APP_NEAI_TARGET  0U
+#define APP_NEAI_TARGET  2U
 #endif
 
 #if ((APP_NEAI_TARGET != APP_NEAI_TARGET_ABSOLUTE) && \

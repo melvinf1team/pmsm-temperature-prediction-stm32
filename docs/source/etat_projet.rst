@@ -12,12 +12,12 @@ Verification status
    :widths: 25, 20, 55
 
    "Strict Sphinx build", "Passed", "No warnings with -W --keep-going"
-   "NanoEdge export consistency", "Passed", "Valid ID, ABI, symbols, and dimensions for the selected `APP_NEAI_TARGET` (current LSTMR library: 55 axes, absolute target); Ridge artifacts checked when the export is a Ridge"
+   "NanoEdge export consistency", "Passed", "Valid ID, ABI, symbols, and dimensions for the selected `APP_NEAI_TARGET` (current thermal Ridge library: 20 axes); warning on its Ridge alpha (0.0022 < 0.1)"
    "Dashboard, preprocessing (absolute, delta, thermal), wiring-check, D6T calibration, validation GUI, and demo tests", "Passed", "All unit tests in tests/unit pass"
    "Motor and TB-200S consistency", "Passed", "Dashboard, firmware, PA5/DAC1, IOC, WBDEF, and Workbench checked; D6T staleness limit 3000 ms in both firmwares"
    "Embedded/pandas parity", "Passed", "55 features and 20 thermal features plus the ambient reference below the 1e-6 scaled relative error limit on all logs; signal enum and thermal table match the Python scripts"
-   "Firmware builds", "Passed", "STM32CubeIDE 2.1.1 headless Debug builds (2 December 2026): validation firmware with the model (absolute target) and in Serial Emulator mode for the three targets, acquisition firmware"
-   "USART1 contract on target", "To redo", "Verified with the 3-field line; to repeat with the 5-field line and `ERR,RX_DAMAGED` handling"
+   "Firmware builds", "Passed", "STM32CubeIDE 2.1.1 headless Debug builds (3 December 2026): validation firmware with the thermal model (demo `.hex`), acquisition firmware"
+   "USART1 contract on target", "Partly done", "5-field line recorded by the validation interface on 3 December 2026; `check_nanoedge_serial.py` and `ERR,RX_DAMAGED` not rerun"
    "Wiring check (DIAG) on target", "Passed", "Diagnosis rules confirmed on the bench"
    "D6T pixel calibration on target", "Passed", "Live map session completed on the bench"
    "Demo on target", "To do", "Flash `demo/firmware/firmware_validation_motor_board.hex`, run the `.exe`, and record a demo session"
@@ -28,14 +28,12 @@ Open points
 0. Model retraining
 ~~~~~~~~~~~~~~~~~~~
 
-**High priority.** The embedded LSTMR library (`6aec52b312301dde43125606`,
-55 inputs, absolute D6T target) over-estimated the D6T by about 3.5 °C during
-the whole 5 November 2026 session (motor running or stopped, see
-:doc:`validation_ia`): an absolute model extrapolates badly outside the
-ambient range of its training logs. Train a thermal model
-(`preprocess_logs_thermal.py`, 20 inputs, rise above the 26-minute DS18B20
-EWMA), deploy it with `APP_NEAI_TARGET = 2U`, and rebuild the demo `.hex`.
-On the six current logs, which all follow the same `All variable` scenario,
+**High priority.** The thermal Ridge library (`6b112f5e0aba10f68ba805f0`,
+20 inputs, `APP_NEAI_TARGET = 2U`) replaced the absolute models on
+3 December 2026; its first validation session gives a mean error of
+0.83 °C over 3 h 33 min (see :doc:`validation_ia`). Its Ridge alpha is very
+low (0.0022): replay it on a log kept out of the training. On the six current
+logs, which all follow the same `All variable` scenario,
 `preprocess_logs_thermal.py --evaluate` gives a leave-one-log-out error of
 1.76 °C: record the varied logs listed in :doc:`pretraitement` (fixed loads
 and speeds, short runs, warm restarts) and keep one log out of the training.
@@ -46,10 +44,11 @@ and speeds, short runs, warm restarts) and keep one log out of the training.
 **High priority.** The D6T driver now retries a failed frame after 50 ms and
 the motor protection accepts a reading up to 3 s old (both firmwares); the
 validation firmware enables the USART1 FIFO, answers `ERR,RX_DAMAGED`, and
-sends five fields per line. These changes build and pass the host tests but
-have not run on the B-G473E-ZEST1S. Flash both firmwares, run
-`check_wiring.py`, `check_nanoedge_serial.py --mode model`, a validation GUI
-session and the demo, and check that no `D6T_UNAVAILABLE` stop occurs.
+sends five fields per line. These changes build and pass the host tests;
+on 3 December 2026 the wiring check (`check_wiring.py --motor`) and a
+3 h 33 min validation GUI session ran on the B-G473E-ZEST1S without
+`D6T_UNAVAILABLE` stop. Still to do: `check_nanoedge_serial.py --mode model`
+and a demo session with the rebuilt `.hex`.
 
 2. Fault source diagnostic on target
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

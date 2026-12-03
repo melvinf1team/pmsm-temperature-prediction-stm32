@@ -19,21 +19,21 @@ Enable the model and select its target in
 
 ```c
 #define APP_NEAI_MODEL_ENABLED  1U   /* required by this interface */
-#define APP_NEAI_TARGET  0U          /* must match the library in AI_Model */
+#define APP_NEAI_TARGET  2U          /* must match the library in AI_Model */
 ```
 
 `APP_NEAI_TARGET` follows the preprocessing the library was trained on:
 
 | Library trained on | `APP_NEAI_TARGET` | Prediction sent |
 |---|---|---|
-| `preprocess_logs_ewma.py` (default, current library) | `0U` | model output |
+| `preprocess_logs_ewma.py` | `0U` | model output |
 | `preprocess_logs_delta.py` | `1U` | `ds18b20_temp_c` + predicted rise |
-| `preprocess_logs_thermal.py` | `2U` | 26-minute EWMA of `ds18b20_temp_c` + predicted rise |
+| `preprocess_logs_thermal.py` (default, current library) | `2U` | 26-minute EWMA of `ds18b20_temp_c` + predicted rise |
 
 The `.hex` flashed by `demo\1 - Flash the motor board.bat` already has
-`APP_NEAI_MODEL_ENABLED = 1U` and `APP_NEAI_TARGET = 0U`. See
+`APP_NEAI_MODEL_ENABLED = 1U` and `APP_NEAI_TARGET = 2U`. See
 [docs/source/validation_ia.rst](../docs/source/validation_ia.rst) to
-deploy a thermal model.
+deploy another model.
 
 Then run **Clean Project**, rebuild, and reflash the board with the
 `firmware_validation Debug` launch configuration. Both firmware projects share
@@ -119,10 +119,10 @@ Wire PA5/DAC1_OUT2, the 1 kΩ resistor, 4.7 µF capacitor, and common ground as
 shown in the root README before enabling the controller; never connect the
 TB-200S `+10V` terminal to the STM32.
 
-> The embedded NanoEdge AI model is the absolute LSTMR model of 5 November
-> 2026 (55 inputs). On the 5 November validation session it over-estimated
-> the D6T by 3.5 °C on average: keep that in mind when interpreting the
-> prediction error, and retrain a thermal model (`APP_NEAI_TARGET = 2U`).
+> The embedded NanoEdge AI model is the thermal Ridge model of 3 December
+> 2026 (20 inputs, six logs). Its first validation session (3 December,
+> 3 h 33 min) gives a mean error of 0.83 °C; record more varied logs before
+> relying on it outside the conditions of the training logs.
 
 ## Start the application
 
@@ -237,13 +237,14 @@ periods with a brake command above 0.075 A (the 0.05 A idle command is not
 counted as running), and the `*_fault_*.txt` reports saved next to the CSV
 appear as red dashed lines.
 
-Reports of the three versioned sessions:
+Reports of the four versioned sessions:
 
-| Session | MAE | Bias | Max error | Note |
-|---|---|---|---|---|
-| `validation_ia_20261103_112801_443391` | 1.33 °C | −1.27 °C | 3.8 °C | Stopped by `D6T_UNAVAILABLE` |
-| `validation_ia_20261103_144833_216804` | 1.22 °C | −0.44 °C | 4.0 °C | |
-| `validation_ia_20261105_110359_558190` | 3.47 °C | +3.46 °C | 6.0 °C | Absolute model drifts with the room temperature |
+| Session | Model | MAE | Bias | Max error | Note |
+|---|---|---|---|---|---|
+| `validation_ia_20261103_112801_443391` | absolute Ridge (2 Nov) | 1.33 °C | −1.27 °C | 3.8 °C | Stopped by `D6T_UNAVAILABLE` |
+| `validation_ia_20261103_144833_216804` | absolute Ridge (2 Nov) | 1.22 °C | −0.44 °C | 4.0 °C | |
+| `validation_ia_20261105_110359_558190` | absolute LSTMR (5 Nov) | 3.47 °C | +3.46 °C | 6.0 °C | Absolute model drifts with the room temperature |
+| `validation_ia_20261203_105436_285635` | thermal Ridge (3 Dec) | 0.83 °C | +0.53 °C | 3.9 °C | 3 h 33 min, 19.6–59.5 °C |
 
 ## Verification
 

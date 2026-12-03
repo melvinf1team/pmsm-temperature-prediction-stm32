@@ -14,7 +14,7 @@ they keep. The validation firmware must be built with the matching
      - Target
      - Inputs
      - Firmware `APP_NEAI_TARGET`
-   * - `preprocess_logs_ewma.py` (current library)
+   * - `preprocess_logs_ewma.py`
      - `d6t_temp_c`
      - 55: the instantaneous value and the four EWMAs of the six raw signals
        (`ds18b20_temp_c` first) and of the five derived quantities, see
@@ -25,7 +25,7 @@ they keep. The validation firmware must be built with the matching
      - 50: the same 55 without the five `ds18b20_temp_c` columns, see
        `Temperature-rise preprocessing`_
      - `1U` (`APP_NEAI_TARGET_DELTA`)
-   * - `preprocess_logs_thermal.py` (recommended for new models)
+   * - `preprocess_logs_thermal.py` (current library)
      - `d6t_temp_c - EWMA(ds18b20_temp_c)`
      - 20: only the four EWMAs of `motor_uq_v`, `motor_speed_mech_rpm`,
        `i_s`, `S_el`, and `i_s2`, see `Thermal preprocessing`_

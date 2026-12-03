@@ -9,7 +9,7 @@ Two settings of `Inc/app_config.h` are chosen at compile time:
 
 ```c
 #define APP_NEAI_MODEL_ENABLED  1U   /* 1: run the model, 0: Serial Emulator */
-#define APP_NEAI_TARGET         0U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
+#define APP_NEAI_TARGET         2U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
 ```
 
 - `APP_NEAI_MODEL_ENABLED = 1U`: run the embedded model and output
@@ -17,8 +17,9 @@ Two settings of `Inc/app_config.h` are chosen at compile time:
 - `APP_NEAI_MODEL_ENABLED = 0U`: skip the model and output its inputs (55,
   50, or 20 features) for the Serial Emulator.
 - `APP_NEAI_TARGET` must match the preprocessing the library in `AI_Model`
-  was trained on: `0U` for `preprocess_logs_ewma.py` (current library), `1U`
-  for `preprocess_logs_delta.py`, `2U` for `preprocess_logs_thermal.py`. A
+  was trained on: `0U` for `preprocess_logs_ewma.py`, `1U` for
+  `preprocess_logs_delta.py`, `2U` for `preprocess_logs_thermal.py` (current
+  library). A
   mismatch stops the build (`_Static_assert` in `app_ai_model.c`).
 
 The stream starts automatically at boot. It contains no header, `DATA`
@@ -157,21 +158,22 @@ stops the motor, disables B2, and puts motor control into a fault state.
 
 | Property | Value |
 |---|---|
-| Algorithm | LSTMR regression |
+| Algorithm | Ridge regression (alpha 0.0022) |
 | NanoEdge AI Studio | 5.2.0 |
-| Library ID | `6aec52b312301dde43125606` |
+| Library ID | `6b112f5e0aba10f68ba805f0` |
 | Target | B-G473E-ZEST1S (STM32G4, Cortex-M4, hard-float) |
-| Input | 1 sample with 55 axes (`APP_NEAI_TARGET_ABSOLUTE`) |
-| Preprocessing | z-score normalization |
-| NanoEdge score | `0.9634` |
-| Main metadata KPI | `0.9821` |
-| Estimated RAM | 712 bytes |
-| Estimated Flash | 4864 bytes |
-| Export build date | November 5, 2026 |
+| Input | 1 sample with 20 axes (`APP_NEAI_TARGET_THERMAL`) |
+| Preprocessing | z-score normalization, quadratic expansion |
+| Training data | six logs of `logs_processed_thermal` (60 569 rows, 16.8 h) |
+| NanoEdge score | `0.9791` |
+| Main metadata KPI | `0.9972` |
+| Estimated RAM | 184 bytes |
+| Estimated Flash | 332 bytes |
+| Export build date | December 3, 2026 |
 
 These figures come from the NanoEdge export; they are not an independent
-measurement on separate validation data. The 5 November 2026 validation
-session shows a mean error of 3.5 °C (constant over-estimation): see
+measurement on separate validation data. The 3 December 2026 validation
+session (3 h 33 min) shows a mean error of 0.83 °C: see
 `docs/source/validation_ia.rst` and `validation/outputs/`.
 
 The model directory contains:
@@ -185,9 +187,9 @@ AI_Model/
 |-- feature_order_delta.txt
 |-- feature_order_thermal.txt
 `-- artifacts/
-    |-- lstmr_model_params.json
-    |-- lstmr_preprocessing_config.json
-    `-- lstmr_preprocessing_params.json
+    |-- ridge_model_params.json
+    |-- ridge_preprocessing_config.json
+    `-- ridge_preprocessing_params.json
 ```
 
 ## Model-enabled mode

@@ -268,9 +268,9 @@ matching `APP_NEAI_TARGET` (see
 
 | Script | Target (first column) | Inputs | Output directory | `APP_NEAI_TARGET` |
 |---|---|---|---|---|
-| `preprocess_logs_ewma.py` (current library) | `d6t_temp_c` | 55 | `logs_processed_ewma` | `0U` (absolute) |
+| `preprocess_logs_ewma.py` | `d6t_temp_c` | 55 | `logs_processed_ewma` | `0U` (absolute) |
 | `preprocess_logs_delta.py` | `delta_t_c = d6t_temp_c - ds18b20_temp_c` | 50 | `logs_processed_delta` | `1U` (delta) |
-| `preprocess_logs_thermal.py` (recommended for new models) | `rise_t_c = d6t_temp_c - ambient_ref_c` | 20 | `logs_processed_thermal` | `2U` (thermal) |
+| `preprocess_logs_thermal.py` (current library) | `rise_t_c = d6t_temp_c - ambient_ref_c` | 20 | `logs_processed_thermal` | `2U` (thermal) |
 
 `d6t_temp_c` (the reference) and `load_setpoint_a` (the TB-200S command) are
 never inputs. Reference spans `[1320, 3360, 6360, 9480]` correspond to 2 Hz.
@@ -589,7 +589,7 @@ what it does:
 
 ```c
 #define APP_NEAI_MODEL_ENABLED  1U   /* 1: run the model, 0: stream the inputs */
-#define APP_NEAI_TARGET         0U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
+#define APP_NEAI_TARGET         2U   /* 0 absolute (55), 1 delta (50), 2 thermal (20) */
 ```
 
 `APP_NEAI_TARGET` follows the preprocessing the library in `AI_Model` was
@@ -597,9 +597,9 @@ trained on:
 
 | Model trained on | `APP_NEAI_TARGET` | Inputs fed to the model | Temperature output |
 |---|---|---|---|
-| `preprocess_logs_ewma.py` (current library) | `0U` (`APP_NEAI_TARGET_ABSOLUTE`) | 55 | predicted temperature as is |
+| `preprocess_logs_ewma.py` | `0U` (`APP_NEAI_TARGET_ABSOLUTE`) | 55 | predicted temperature as is |
 | `preprocess_logs_delta.py` | `1U` (`APP_NEAI_TARGET_DELTA`) | 50 | `ds18b20_temp_c` + predicted rise |
-| `preprocess_logs_thermal.py` | `2U` (`APP_NEAI_TARGET_THERMAL`) | 20 | `ambient_ref_c` (26-min EWMA of the DS18B20) + predicted rise |
+| `preprocess_logs_thermal.py` (current library) | `2U` (`APP_NEAI_TARGET_THERMAL`) | 20 | `ambient_ref_c` (26-min EWMA of the DS18B20) + predicted rise |
 
 The three targets take different input counts, so a mismatch stops the build
 (`_Static_assert` in `app_ai_model.c`). Check it before building with
@@ -632,15 +632,19 @@ stops the motor and returns the load to 0.05 A. Accepted commands answer
 command line damaged on the link is answered `ERR,RX_DAMAGED`: the
 validation interface and the demo then send it again.
 
-> **Model.** The library in `firmware_validation/AI_Model` is a `1 x 55`
-> LSTMR regression of the absolute D6T temperature (NanoEdge AI Studio 5.2,
-> 5 November 2026, ID `6aec52b312301dde43125606`, score `0.9634`, main KPI
-> `0.9821`, 712 B of RAM and 4864 B of Flash estimated). On the 5 November
-> 2026 validation session it over-estimated the D6T by 3.5 °C on average:
-> retrain a thermal model. Run `preprocess_logs_thermal.py --evaluate`, train
+> **Model.** The library in `firmware_validation/AI_Model` is a `1 x 20`
+> Ridge regression of the D6T rise above the 26-minute DS18B20 EWMA
+> (NanoEdge AI Studio 5.2, 3 December 2026, ID `6b112f5e0aba10f68ba805f0`,
+> six logs / 16.8 h, score `0.9791`, main KPI `0.9972`, 184 B of RAM and
+> 332 B of Flash estimated). On the 3 December 2026 validation session
+> (3 h 33 min, 19.6–59.5 °C) its mean error is 0.83 °C. Its Ridge alpha is
+> very low (0.0022): `validate_neai_export.py` warns about it. The previous
+> 55-input absolute model (LSTMR, 5 November) over-estimated the D6T by
+> 3.5 °C when the room was warmer than in its training logs.
+> To replace the model, run `preprocess_logs_thermal.py --evaluate`, train
 > a 20-axis regression in NanoEdge AI Studio, then replace `libneai.a`,
 > `NanoEdgeAI.h`, `metadata.json`, and `artifacts/` together, keep the
-> `feature_order*.txt` files, set `APP_NEAI_TARGET` to `2U`, run
+> `feature_order*.txt` files, keep `APP_NEAI_TARGET` at `2U`, run
 > `tests/consistency/validate_neai_export.py`, then **Clean Project** and
 > **Build Project**, and rebuild the demo `.hex`.
 
@@ -719,7 +723,7 @@ signed error, rolling and cumulative MAE, TB-200S command, parity plot, error
 distribution and classes, MAE per 5 °C band) and `metrics.json`. Grey bands
 mark the periods with a brake command above 0.075 A (motor running), and the
 fault reports saved next to the CSV appear as red dashed lines. The reports of
-the three versioned sessions are in `validation/outputs/`.
+the four versioned sessions are in `validation/outputs/`.
 
 ## Workshop demo
 
@@ -763,11 +767,11 @@ AI validation, and the Python API. Open points are listed in
   and an available COM port.
 - The TB-200S command chain and the 4500 rpm / 30 A limits are not qualified
   on the physical test bench.
-- The embedded absolute model drifts with the room temperature (+3.5 °C on
-  5 November 2026); the thermal model is ready in the firmware and the
-  preprocessing but has not been trained for this bench yet. The six current
-  logs all follow the same scenario (leave-one-log-out error 1.76 °C).
-- The D6T retry, the USART1 FIFO and the five-field line build and pass the
-  host tests but have not run on the board yet.
+- The embedded thermal Ridge model has one validation session on the board
+  (3 December 2026, MAE 0.83 °C) and a very low Ridge alpha (0.0022). The
+  six training logs all follow the same scenario (leave-one-log-out error
+  1.76 °C): record the varied logs listed in `docs/source/pretraitement.rst`.
+- The D6T retry and the `ERR,RX_DAMAGED` handling build and pass the host
+  tests but have not been provoked on purpose on the board.
 - `ds18b20_temp_c` is only as good as the DS18B20 placement: keep it away
   from the power stage and the brake.

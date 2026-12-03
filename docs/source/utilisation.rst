@@ -276,7 +276,7 @@ Do not feed that optional 56th value to the embedded model. Then
 compare the model-feature order with
 `firmware_validation/AI_Model/feature_order.txt` before replacing the model.
 
-For a thermal model (recommended for new models), import the files of
+For a thermal model (current library), import the files of
 `pretraitement/logs_processed_thermal` instead: the first column is
 `rise_t_c` (D6T minus the 26-minute EWMA of `ds18b20_temp_c`), followed by
 20 EWMAs, one row per second. The order is in `feature_order_thermal.txt`

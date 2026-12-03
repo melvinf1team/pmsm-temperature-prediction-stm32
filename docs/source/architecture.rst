@@ -90,10 +90,10 @@ standalone data logging. The feature period is fixed at 100 ms (10 Hz) in
   for the validation interface and the demo.
 
 `APP_NEAI_TARGET` selects the model target and its inputs:
-`APP_NEAI_TARGET_ABSOLUTE` (55 features, current library),
+`APP_NEAI_TARGET_ABSOLUTE` (55 features),
 `APP_NEAI_TARGET_DELTA` (50 features, prediction = `ds18b20_temp_c` + rise),
 or `APP_NEAI_TARGET_THERMAL` (20 EWMAs, prediction = `EWMA(ds18b20_temp_c)`
-+ rise).
++ rise, current library).
 
 The validation logger also owns USART1 reception. Its deliberately small
 control protocol accepts `PROFILE,<TOKEN>`, where the token is `STABLE`,

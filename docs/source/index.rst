@@ -39,10 +39,10 @@ The repository contains two separate firmware projects:
 * `firmware_acquisition/tets_motor_dewalt` for control from the dashboard;
 * `firmware_validation` for on-device feature computation and inference.
 
-The versioned NanoEdge AI export is a 55-input LSTMR regression model of the
-absolute D6T temperature, with ID `6aec52b312301dde43125606`
-(`APP_NEAI_TARGET = 0U`). The validation firmware runs at 10 Hz and also
-supports the 50-input delta and 20-input thermal models of
+The versioned NanoEdge AI export is a 20-input Ridge regression of the D6T
+rise above the 26-minute DS18B20 EWMA, with ID `6b112f5e0aba10f68ba805f0`
+(`APP_NEAI_TARGET = 2U`). The validation firmware runs at 10 Hz and also
+supports the 55-input absolute and 50-input delta models of
 :doc:`pretraitement`. A full-screen demo for workshops, with a ready-to-flash
 `.hex` and a stand-alone `.exe`, is in `demo/`.
 

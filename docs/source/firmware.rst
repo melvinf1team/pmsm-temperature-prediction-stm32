@@ -483,9 +483,9 @@ they set.
 
 The library is stored in `firmware_validation/AI_Model` and linked by both
 Debug and Release configurations. `APP_NEAI_TARGET` in `Inc/app_config.h`
-selects its target: absolute D6T (55 inputs, current library), rise above
+selects its target: absolute D6T (55 inputs), rise above
 `ds18b20_temp_c` (50 inputs), or rise above the DS18B20 EWMA (20 inputs,
-thermal model, see :doc:`validation_ia`). At compile time, `app_ai_model.c`
+thermal model, current library, see :doc:`validation_ia`). At compile time, `app_ai_model.c`
 checks that the header declares a signal length of 1 and the number of axes
 of that target, then checks the dimensions returned by the library again
 before initialization.
@@ -541,7 +541,7 @@ changing either of them:
      - `APP_NEAI_TARGET`
      - Inputs
      - Temperature output
-   * - `preprocess_logs_ewma.py` (default, current library)
+   * - `preprocess_logs_ewma.py`
      - `0U` (`APP_NEAI_TARGET_ABSOLUTE`)
      - 55
      - predicted temperature as is
@@ -549,7 +549,7 @@ changing either of them:
      - `1U` (`APP_NEAI_TARGET_DELTA`)
      - 50
      - `ds18b20_temp_c` + predicted rise
-   * - `preprocess_logs_thermal.py`
+   * - `preprocess_logs_thermal.py` (default, current library)
      - `2U` (`APP_NEAI_TARGET_THERMAL`)
      - 20
      - `ambient_ref_c` (26-min EWMA of the DS18B20) + predicted rise

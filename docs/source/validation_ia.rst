@@ -15,16 +15,16 @@ Select the mode in `firmware_validation/Inc/app_config.h`:
 .. code-block:: c
 
    #define APP_NEAI_MODEL_ENABLED  1U   /* 1: run the model, 0: Serial Emulator */
-   #define APP_NEAI_TARGET  0U          /* APP_NEAI_TARGET_ABSOLUTE */
+   #define APP_NEAI_TARGET  2U          /* APP_NEAI_TARGET_THERMAL */
 
 `APP_NEAI_TARGET` is not a free choice: it must match the preprocessing the
-library in `AI_Model` was trained on, `0U` for `preprocess_logs_ewma.py` (the
-current library), `1U` for `preprocess_logs_delta.py`, `2U` for
-`preprocess_logs_thermal.py` (see `Model targets`_). `APP_NEAI_MODEL_ENABLED`
+library in `AI_Model` was trained on, `0U` for `preprocess_logs_ewma.py`,
+`1U` for `preprocess_logs_delta.py`, `2U` for
+`preprocess_logs_thermal.py` (the current library, see `Model targets`_). `APP_NEAI_MODEL_ENABLED`
 selects what the board streams: `1U` for the validation GUI, the demo and
 `--mode model`, `0U` for the Serial Emulator and the `--mode emulator*`
 checks. The demo `.hex` (`demo\1 - Flash the motor board.bat`) is built with
-`APP_NEAI_MODEL_ENABLED = 1U` and `APP_NEAI_TARGET = 0U`.
+`APP_NEAI_MODEL_ENABLED = 1U` and `APP_NEAI_TARGET = 2U`.
 
 Model-enabled mode
 ------------------
@@ -42,16 +42,18 @@ model input. The last two are the DS18B20 temperature and its EWMA used as
 the ambient reference of the thermal model (span 31800, about 26 min). They
 are recorded for the analysis of the sessions only.
 
-The embedded model is an LSTMR regression exported by NanoEdge AI Studio 5.2
-on 5 November 2026, with ID `6aec52b312301dde43125606`. It predicts the
-absolute D6T temperature (`APP_NEAI_TARGET_ABSOLUTE`) from one sample of 55
-axes with z-score normalization, and targets Cortex-M4 hard-float on the
-B-G473E-ZEST1S. `AI_Model/metadata.json` reports:
+The embedded model is a Ridge regression exported by NanoEdge AI Studio 5.2
+on 3 December 2026, with ID `6b112f5e0aba10f68ba805f0`. It predicts the rise
+of the D6T above the 26-minute DS18B20 EWMA (`APP_NEAI_TARGET_THERMAL`) from
+one sample of 20 axes (z-score normalization, quadratic expansion, Ridge
+alpha 0.0022), trained on the six logs of `logs_processed_thermal` (60 569
+rows, 16.8 h), and targets Cortex-M4 hard-float on the B-G473E-ZEST1S.
+`AI_Model/metadata.json` reports:
 
-* NanoEdge score: `0.9634`;
-* main KPI: `0.9821`;
-* estimated RAM: 712 bytes;
-* estimated Flash: 4864 bytes.
+* NanoEdge score: `0.9791`;
+* main KPI: `0.9972`;
+* estimated RAM: 184 bytes;
+* estimated Flash: 332 bytes.
 
 These values describe the export's evaluation and resource estimate. They do
 not replace independent validation on a held-out dataset: see
@@ -337,12 +339,20 @@ The reports of the versioned sessions are in `validation/outputs`:
      - 3.47 °C
      - +3.46 °C
      - 6.0 °C
-     - after the 5 November library
+     - absolute LSTMR library of 5 November
+   * - `validation_ia_20261203_105436_285635`
+     - 213 min
+     - 0.83 °C
+     - +0.53 °C
+     - 3.9 °C
+     - thermal Ridge library of 3 December, 19.6–59.5 °C
 
+The two 3 November sessions ran the absolute Ridge library of 2 November.
 The 5 November session shows a constant over-estimation of about 3.5 °C,
 motor running or stopped: the absolute model extrapolates outside the ambient
 range of its training logs. This is the case the delta and thermal models
-were introduced for (see :doc:`pretraitement`). The `D6T_UNAVAILABLE` stop of
+were introduced for (see :doc:`pretraitement`); the thermal model of
+3 December brings the mean error down to 0.83 °C (bias +0.53 °C). The `D6T_UNAVAILABLE` stop of
 3 November (one D6T frame lost, next read 2 s later, 1 s limit) is addressed
 in both firmwares: a failed frame is now retried after 50 ms and the limit is
 3 s (not yet re-validated on the bench).
@@ -392,7 +402,7 @@ target of the library in `AI_Model`:
      - Training files
      - Inputs
      - Prediction sent
-   * - `APP_NEAI_TARGET_ABSOLUTE` (`0U`, default, current library)
+   * - `APP_NEAI_TARGET_ABSOLUTE` (`0U`)
      - `logs_processed_ewma`
      - 55 features
      - model output
@@ -400,7 +410,7 @@ target of the library in `AI_Model`:
      - `logs_processed_delta`
      - 50 features (DS18B20 block skipped)
      - `ds18b20_temp_c` + rise
-   * - `APP_NEAI_TARGET_THERMAL` (`2U`)
+   * - `APP_NEAI_TARGET_THERMAL` (`2U`, default, current library)
      - `logs_processed_thermal`
      - 20 EWMAs
      - `EWMA(ds18b20_temp_c, 31800)` + rise

@@ -13,7 +13,7 @@ Main directories
    Prepares logs for NanoEdge AI Studio. `preprocess_logs_ewma.py`
    (55 features, absolute target) writes `pretraitement/logs_processed_ewma`;
    `preprocess_logs_delta.py` (50 features) and `preprocess_logs_thermal.py`
-   (20 features, recommended for new models) write `logs_processed_delta` and
+   (20 features, current library) write `logs_processed_delta` and
    `logs_processed_thermal`.
 
 `firmware_acquisition/tets_motor_dewalt/`
